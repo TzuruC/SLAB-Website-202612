@@ -29,7 +29,14 @@ vec3 paperColor() {
   float onLine = max(step(mod(gl_FragCoord.x, uGridPitch), cssPixel - 0.001), step(mod(fromTop, uGridPitch), cssPixel - 0.001));
   return mix(vec3(0.980, 0.984, 0.988), vec3(0.890, 0.910, 0.929), onLine * (1.0 - uInk));   // 取樣用的版本不要格線，不然格線會被換成字元
 }
-#define RIM_SHIFT 1.0
+// ===== 水線細邊參數（可自行調整；單位「像素」都是 CSS 像素）=====
+#define RIM_SHIFT -1.0           // 細邊整條往船身側(正)或海面側(負)移動；負越大越往海面
+#define RIM_HALF_WIDTH 6.0       // 細邊寬度的一半；總寬 = 2 倍（6 = 12px）
+#define RIM_BOW_EXTRA 8.0        // 船首一帶額外往海面側加寬的像素（內緣位置不變）
+#define RIM_ALPHA 0.9            // 細邊濃度（船中以後）；船首一帶固定 1.0
+#define RIM_EDGE_NOISE 7.0       // 邊緣被雜訊推擠的像素；越大越不規則
+#define RIM_BOW_EXTRA_START 0.03 // 船首額外加寬從這裡（船長倍數）才開始淡入；調大，船首最尖端不加寬，前方的角會變小，但側邊紅線可能再露出
+#define RIM_START -0.002         // 細邊從船首起算的位置（船長倍數）；越大，正前方缺口越大
 float gLateralPerPixel = 0.0;   // 畫面一個像素在水面橫向佔幾倍船長（算細邊用）
 float gCover = 0.0;   // 這個像素是否已被白色背景蓋住（0 到 1）   // 0 = 海面完整，1 = 海面全透明（只剩跟著船的白沫）
 uniform float uFront;       // 1 = 船前白沫圖層：只畫水線邊的白沫，輸出帶透明度，蓋在船的前面       // 0 到 1，落水瞬間尾流變寬變濃
@@ -137,7 +144,7 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   if (distanceBehind > 0.8) reach = max(reach, 3.2 * (halfBeam * 1.2 + 0.07 * max(distanceBehind - 1.0, 0.0)));
   if (fromCenter > reach) return color;
   // 船前白沫圖層只留近側（靠相機那一舷）水線邊的一圈，遠側與其他位置的結果一定是全透明，直接跳過
-  if (uFront > 0.5 && lateral * sign(edgeLateral(behind)) <= 0.0) return color;
+  if (uFront > 0.5 && lateral * sign(edgeLateral(behind)) <= -0.008) return color;
   // 白沫帶的邊緣用雜訊撕開，輪廓才不會是一條乾淨的曲線
   float bandTear = foamLoop(distanceBehind, lateral, vec2(26.0, 80.0), time, foamFlow) - 0.5;
   float offset = (fromCenter - bandCenter) / bandWidth + bandTear * 0.9;
@@ -159,12 +166,14 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   float bowSolid = 1.0 - smoothstep(0.0, 0.3, behind);
   float density = band * fade + hug * 1.3 + 0.55 * bowSolid * band * fade;   // 要乘 fade，否則船首前方的水面也會長出白沫條紋
   float foam = smoothstep(0.48, 0.74, lace + (density - 0.75) * 0.8);
-  // 水線細邊：沿整條船舷（船首到船尾）貼著船底邊緣，固定約 2 個 CSS 像素寬的淡色浪，不隨距離變寬、不斷開
+  // 水線細邊：沿整條船舷（球鼻艏兩側到船尾；球鼻艏正前方刻意不接，要有缺口）貼著船底邊緣，固定約 16 個 CSS 像素寬的淡色浪，不隨距離變寬、不斷開
   float rimPixel = gLateralPerPixel * (uGridPitch / 48.0);
-  float rimOffset = (fromCenter - bandCenter) / max(rimPixel, 0.00001) + RIM_SHIFT;
-  float rimAlong = smoothstep(-0.02, 0.02, distanceBehind) * (1.0 - smoothstep(1.0, 1.1, behind));
-  float rim = (1.0 - smoothstep(3.0, 4.0, abs(rimOffset + bandTear * 2.0))) * rimAlong * (0.15 + 0.85 * smoothstep(0.35, 0.65, lace));
-  foam = max(foam, rim * 0.5);
+  // 船首一帶（bowSolid）細邊往海面側多加寬，蓋住船底裁切邊外多出來的一條細紅線；內緣位置不變
+  float rimHalf = RIM_HALF_WIDTH + RIM_BOW_EXTRA * bowSolid * smoothstep(RIM_BOW_EXTRA_START - 0.03, RIM_BOW_EXTRA_START + 0.03, distanceBehind);
+  float rimOffset = (fromCenter - bandCenter) / max(rimPixel, 0.00001) + RIM_SHIFT - (rimHalf - RIM_HALF_WIDTH);
+  float rimAlong = smoothstep(RIM_START, RIM_START + 0.016, distanceBehind) * (1.0 - smoothstep(1.0, 1.1, behind));
+  float rim = (1.0 - smoothstep(rimHalf - 4.0, rimHalf, abs(rimOffset + bandTear * RIM_EDGE_NOISE + (lace - 0.45) * 5.0))) * rimAlong * mix(0.15 + 0.85 * smoothstep(0.35, 0.65, lace), 1.0, bowSolid);
+  foam = max(foam, rim * mix(RIM_ALPHA, 1.0, bowSolid));
 
   // 青綠色光暈：白沫周圍較寬的充氣海水
   float halo = exp(-pow((fromCenter - bandCenter) / (bandWidth * 3.2), 2.0)) * fade * (0.45 + 0.9 * lace);
@@ -188,14 +197,16 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   thickness *= 1.0 - 0.6 * sternSoft;
   // 船前白沫圖層：只留水線邊緣一圈（蓋住照片被水線切掉的邊），往船身內、往海面都很快淡掉
   // 只留近側（靠相機這一舷），遠側的白沫在船的另一邊，不能蓋到船身上
-  float nearSide = smoothstep(0.0, 0.01, lateral * sign(edgeLateral(behind)));
+  float nearSide = smoothstep(-0.008, 0.01, lateral * sign(edgeLateral(behind)));
   float frontMask = exp(-pow((fromCenter - bandCenter) / 0.034, 2.0)) * nearSide;   // 中心與白沫帶一致，避免銜接處出現破洞
   foam = mix(foam, clamp(foam * 1.15, 0.0, 1.0) * frontMask, uFront);
   vec3 foamColor = mix(vec3(0.45, 0.80, 0.77), vec3(0.88, 0.97, 0.96), thickness * 0.8) * (0.9 + 0.1 * lace);
   // 海面淡成透明（紙色）後，白沫底下的青綠也跟著變成背景的純白
   foamColor = mix(foamColor, paperColor(), gCover);
   foamColor = mix(foamColor, vec3(0.58) * (0.85 + 0.15 * lace), uInk);
-  color = mix(color, foamColor, clamp(foam, 0.0, 1.0) * uWakeOpacity * foamMaxAlpha);
+  // 白底分鏡的船首一帶：浪花完全不透明，不讓底下紅色船底透出來
+  float foamAlphaCap = mix(foamMaxAlpha, 1.0, gCover * bowSolid);
+  color = mix(color, foamColor, clamp(foam, 0.0, 1.0) * uWakeOpacity * foamAlphaCap);
 
   // 船尾之後的行駛軌跡：很淡、很長，沿航向慢慢變寬變透明，只有稀疏的細碎泡沫與一點淡青色
   float sternDistance = max(distanceBehind - 1.0, 0.0);
