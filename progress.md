@@ -438,3 +438,21 @@
 - 檢測（CDP）：一般、減少動態、WebGL 失效三種情境 console 問題皆 0 項；vite build 成功
 - 移除放棄的預錄影格路線檔案：ship-ascii-frames.txt、ship-demo-frames.js、ship-demo-pack-frames.mjs、ship-demo-record.html、ship-demo-record.js（可從 git 歷史找回）；stash 另存為 patch 後刪除
 - 四份 plan 檔頂端標註狀態（完成／放棄）
+
+## 2026-12-05 船舶 demo 搬進首頁（批次 1 到 4）
+- 計畫：`開發歷程/plan/2026-12-05_09-36_[SLAB官網]_船舶demo搬進首頁.md`
+- ship-stage.js（新增）：由 ship-demo.js 抽出舞台，`createShipStage(scene, options)` 回傳 `setProgress()`（直接設進度）、`goTo()`（動畫走一步）、`getTarget()`、`setPaused()`、`destroy()`
+- ship-demo.js：縮成滾輪／鍵盤／觸控外殼，呼叫舞台
+- ship-stage.scss（新增）：三層畫布樣式；首頁的舞台固定在視窗後方（`.SLABFleet_Home .SLABShip_Scene`）；ship-demo.scss 以 `@use` 引入
+- index.html：開場 SVG（ASCII 圖、海面照片、彩色船）換成三個 canvas，引入 ship-stage.scss
+- storyboard.js：`updateVoyage()` 依捲動比例分四段：0 到 0.2 標題淡出上移、0.2 到 0.5 白色格線滑入、0.5 到 0.8 ASCII 滑入、0.8 到 0.98 船隊戰情室淡入；減少動態直接停在 ASCII；「從甲板到貨艙」蓋滿視窗後暫停舞台
+- corporate.scss：移除 `.SLABVoyage_Art`、`_Ocean`、`_Vessel` 舊樣式；標題改為 `translateY(-2000px * --lift)`（fadeOutUpBig）；開場區高度 128svh → 300svh
+- 檢測：桌機 1280 與手機 390 各截 10 個捲動位置，白色與 ASCII 依序滑入、往回正常；一般與減少動態 console 皆只有原本就有的 favicon.ico 404；demo 頁回歸檢測通過
+
+## 2026-12-05 首頁文字與版面調整
+- 導覽列：首頁一開始背景透明、文字白色，捲動超過 24px 後（SLABIsSolid）恢復淺色底；導覽列在首頁一律 fixed，隱藏 navigation.js 的墊高元素（corporate.scss）
+- 船的位置：ship-stage.js 新增 options.shipPlacement(width, height) 回傳 {scale, centerX}；首頁寬螢幕（>= 900）縮到 0.84 倍、中心在寬度 70%，窄螢幕維持置中（storyboard.js）
+- 文字時間軸（storyboard.js 的 timeline）：場景 1 標題；0.12 到 0.32 白色滑入、標題 fadeOutUpBig 退場；0.30 到 0.52 船隊戰情室；0.52 到 0.72 ASCII 滑入、船隊戰情室退場；0.70 起警報數據分析
+- index.html：原本獨立的「船隊戰情室」區塊搬進開場畫面成為 SLABVoyage_Operations 面板（#approach 錨點改為 SLABVoyage_Anchor）；新增 SLABVoyage_Alerts 面板（警報數據分析，內文為暫擬）
+- corporate.scss：開場區高度 400svh；面板樣式（桌機靠左、手機在下方）；減少動態時面板變成一般區塊
+- 檢測：桌機 1445 寬與手機 390 寬各截捲動位置，三個場景文字與船位置符合；console 只有原本的 favicon.ico 404

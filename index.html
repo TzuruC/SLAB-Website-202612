@@ -4,28 +4,30 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SLAB｜海事科技與船舶管理</title>
 <link rel="stylesheet" href="slab-loading/slab-loading.css"><link rel="stylesheet" href="corporate.scss">
-<link rel="stylesheet" href="navigation.scss"><script type="module" src="navigation.js"></script><link rel="stylesheet" href="storyboard.scss"><script type="module" src="storyboard.js"></script></head>
-<body class="SLABFleet_Home"><svg class="SLABVoyage_Art SLABVoyage_Backdrop" viewBox="0 0 480 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="/assets/hero/藍紅船身彩色貨櫃船-2R-ascii.png" x="202" y="26" width="225" height="246" preserveAspectRatio="none"/>
-  <svg class="SLABVoyage_Ocean" width="480" height="320" viewBox="0 0 176 118" overflow="hidden">
-    <image href="/assets/hero/fleet-voyage.jpg" width="480" height="320"/>
-  </svg>
-  <image class="SLABVoyage_Vessel" href="/assets/hero/vessel-wake.png" x="187" y="26" width="325" height="260" preserveAspectRatio="none"/>
-</svg>
+<link rel="stylesheet" href="navigation.scss"><script type="module" src="navigation.js"></script><link rel="stylesheet" href="storyboard.scss"><link rel="stylesheet" href="ship-stage.scss"><script type="module" src="storyboard.js"></script></head>
+<body class="SLABFleet_Home"><div class="SLABShip_Scene" role="img" aria-label="貨櫃船在海上航行，往下捲動後轉為 ASCII 字元畫面">
+  <canvas class="SLABShip_Ocean" aria-hidden="true"></canvas>
+  <canvas class="SLABShip_Stage" aria-hidden="true"></canvas>
+  <canvas class="SLABShip_Front" aria-hidden="true"></canvas>
+</div>
 <script type="module" src="slab-loading/slab-loading.js"></script>
 <header class="SLABSiteHeader"><a class="SLABBrand" href="index.html">SLAB</a><nav aria-label="主導覽"><a href="#approach">工程方法</a><a href="#direction">研發方向</a><a href="solutions.html">解決方案 <small class="SLABPageLabel">前往頁面 →</small></a></nav></header>
 <main>
 <section class="SLABVoyage"><div class="SLABOpening SLABVoyage_Frame"><div class="SLABTitle"><small>ABOUT SLAB</small><h1>從海上現場，<br>看見船隊的日常。</h1><p>SLAB 開發船岸資料傳輸設備與船舶管理軟體，讓岸上團隊掌握船隊航行動態、燃油使用與船艙作業進度。</p><a href="#approach">認識我們的工作　↓</a></div>
-</div></section>
-<section id="approach" class="SLABChapter SLABFleet_Operations" aria-labelledby="operations-title">
-  <div>
+
+  <span id="approach" class="SLABVoyage_Anchor"></span>
+  <div class="SLABVoyage_Panel SLABVoyage_Operations" aria-labelledby="operations-title">
     <small>FLEET OPERATIONS</small>
     <h2 id="operations-title">船隊戰情室</h2>
-  </div>
-  <div class="SLABStory">
     <h3>從船隊全貌，追蹤到單船航次</h3>
     <p>岸上船務團隊可以查看各船的位置、航速與預計到港時間。當一艘船的航程出現變化，再查看該船的航跡與燃油使用情形，掌握需要跟進的航次。</p>
   </div>
-</section>
+  <div class="SLABVoyage_Panel SLABVoyage_Alerts" aria-labelledby="alerts-title">
+    <small>ALERT ANALYTICS</small>
+    <h2 id="alerts-title">警報數據分析</h2>
+    <p>彙整船上設備與系統送回岸端的警報紀錄，依船舶、時段與類型整理，讓船務團隊看出反覆發生的警報，及早安排跟進。</p>
+  </div>
+</div></section>
 <section class="SLABCargoIntro" aria-labelledby="cargo-title">
   <h2 id="cargo-title">從甲板到貨艙，<br>看見<span>船上作業現場</span>。</h2>
   <p>鏡頭朝向甲板，辨識作業人員是否穿戴安全帽與背心。<br>鏡頭望向貨艙，從貨堆的變化判讀裝載進度。</p>

@@ -1,0 +1,15 @@
+// 船舶舞台的三層畫布：海面（WebGL）在最下層，船與 ASCII 的 2D 畫布疊在上面，船前白沫在最上面
+// 容器的位置與高度由使用的頁面決定：測試頁是一般區塊，首頁是固定在視窗後方
+.SLABShip_Ocean { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.SLABShip_Stage { position: relative; display: block; width: 100%; height: 100%; }
+// 船前白沫（透明 WebGL）疊在船的上面，蓋住水線切邊
+.SLABShip_Front { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+
+// 首頁：整個舞台固定在視窗後方，其他內容疊在上面
+.SLABFleet_Home .SLABShip_Scene {
+  position: fixed;
+  inset: 0;
+  height: 100svh;
+  z-index: -1;
+  pointer-events: none;
+}
