@@ -56,6 +56,8 @@ const camera = buildCamera();
 
 // 海流速度（波紋單位／秒）。畫面中央約等於 1.0 × 24 = 24 像素／秒，越遠因透視看起來越慢
 const currentSpeed = 1.0;
+// 浪花循環一圈的秒數：必須與 ship-demo.js 的 cycleSeconds 相同，影格才能首尾相接
+const loopSeconds = 20;
 
 /**
  * 畫面上的一點（CSS 像素）換算成水面上的位置，與著色器的投影相同
@@ -137,6 +139,8 @@ export function createOcean(canvas, front = false) {
     burst: gl.getUniformLocation(program, 'uBurst'),
     front: gl.getUniformLocation(program, 'uFront'),
     seaFade: gl.getUniformLocation(program, 'uSeaFade'),
+    ink: gl.getUniformLocation(program, 'uInk'),
+    loopSeconds: gl.getUniformLocation(program, 'uLoopSeconds'),
     gridPitch: gl.getUniformLocation(program, 'uGridPitch'),
   };
   const vertexArray = gl.createVertexArray();
@@ -163,7 +167,7 @@ export function createOcean(canvas, front = false) {
      * @param {{left: number, top: number, width: number, height: number}} layout 船圖在畫面上的位置（CSS 像素）；透視以船的中心與船高為基準，海面才會和船貼合
      * @param {{edgePoints: number[][], opacity: number, burst: number}} [wake] 尾流：edgePoints 是近側船舷線在畫面上的 9 個點（CSS 像素，由船首到船尾）
      */
-    draw(seaTime, layout, wake, seaFade = 0) {
+    draw(seaTime, layout, wake, seaFade = 0, ink = 0) {
       if (lost) return;
       const centerX = layout ? layout.left + layout.width / 2 : canvas.width / renderRatio / 2;
       const centerY = layout ? layout.top + layout.height / 2 : canvas.height / renderRatio / 2;
@@ -171,6 +175,8 @@ export function createOcean(canvas, front = false) {
       gl.bindVertexArray(vertexArray);
       gl.uniform1f(uniforms.front, front ? 1 : 0);
       gl.uniform1f(uniforms.seaFade, seaFade);
+      gl.uniform1f(uniforms.ink, ink);
+      gl.uniform1f(uniforms.loopSeconds, loopSeconds);
       gl.uniform1f(uniforms.gridPitch, 48 * renderRatio);
       if (front) {
         gl.clearColor(0, 0, 0, 0);

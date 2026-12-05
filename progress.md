@@ -360,3 +360,24 @@
 - ship-demo.scss：html／body 背景改為 48px 格距、#e3e8ed 細線的格線（$grid-pitch、$grid-line）
 - ship-demo-ocean.frag／ship-demo-ocean.js：新增 paperColor() 與 uGridPitch，白色背景滑入蓋住海面時畫出同樣的格線；白沫轉白時用同一個底色
 - 2D 退路（無 WebGL）的淡出仍是純色蓋板，沒有格線
+
+## 2026-12-05 批次 2：浪花灰階輸出（供 ASCII 取樣）
+- ship-demo-ocean.frag：新增 uInk，白沫輸出成中灰色，取樣版本不畫格線
+- ship-demo-ocean.js：draw() 新增 ink 參數
+- 已用無頭瀏覽器 ?p=1&ink=1 截圖確認：水線旁灰色白沫輪廓清楚、背景平坦（暫時的測試參數已移除）
+
+## 2026-12-05 批次 3：即時取樣換字元（待確認畫質）
+- ship-demo.js：新增 renderLiveAscii()、drawStaticAscii()；ASCII 階段每 50 ms 把「灰白沫海面層→彩色船→船前白沫層」縮成字格換成字元；無 WebGL／減少動態時退回靜態 ASCII
+- 截圖驗證：浪花與船都能轉成字元並跟著動；但船體字元比定案的靜態 ASCII 粗糙（定案圖含原照片的船首浪），備案是船體用靜態、只有水線浪花用即時取樣
+
+## 2026-12-05 規劃：分鏡 3 影格逐張播放 ASCII（plan 已建，尚未動工）
+
+## 2026-12-05 影格計畫批次 1：浪花流動可 20 秒循環
+- ship-demo-ocean.frag：新增 foamLoop()（現在位置與晚一個循環的位置交叉混合，並用變異數補回對比）；浪花撕邊、蕾絲、亂流條紋、船尾軌跡的雜訊改用它；新增 uLoopSeconds
+- ship-demo-ocean.js：loopSeconds = 20，傳入 uLoopSeconds（需與 ship-demo.js 的 cycleSeconds 相同）
+- 驗證（無頭瀏覽器、灰階浪花、固定時間）：t=0.01 與 t=19.99 兩張只有 24 個像素差異超過 20（等於首尾相接）；t=10 浪花疏密正常，中段沒有變淡
+- plan：張數改為每秒 4 張、共 80 張
+
+## 2026-12-05 修正：即時 ASCII 取樣變形
+- ship-demo.js：renderLiveAscii() 的船圖縮放改成橫向 scaleX、縱向 scaleY 分開算（取樣小圖是字格的 9:16 比例，與船圖比例不同，原本用單一縮放導致船被壓扁、位置跑掉）
+- 修正後截圖與定案靜態 ASCII 的輪廓、位置一致，先前「船體畫質比定案差」的結論是這個錯誤造成的，不是取樣本身的限制

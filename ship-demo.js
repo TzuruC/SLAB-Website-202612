@@ -11,6 +11,15 @@ const frontFoam = ocean ? createOcean(frontCanvas, true) : null;   // 船前白�
 const context = stage.getContext('2d');
 const asciiLayer = document.createElement('canvas');
 const asciiContext = asciiLayer.getContext('2d');
+// 即時 ASCII：把「彩色船＋浪花（畫成中灰色）」每隔一小段時間縮成字格，逐格換成字元
+const liveSource = document.createElement('canvas');
+const liveSourceContext = liveSource.getContext('2d');
+const liveSmall = document.createElement('canvas');
+const liveSmallContext = liveSmall.getContext('2d', { willReadFrequently: true });
+const liveIntervalMs = 50;   // 約 20 fps，字元重畫很吃效能，不必每幀都更新
+let asciiFit;
+let asciiIsLive = false;
+let lastLiveTime = -Infinity;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const shipUrl = import.meta.env.BASE_URL + encodeURI('assets/hero/藍紅船身彩色貨櫃船-2R.png');
 const asciiUrl = import.meta.env.BASE_URL + encodeURI('assets/hero/藍紅船身彩色貨櫃船-2R-ascii.txt');
@@ -135,7 +144,7 @@ function drawFrame(progress) {
   }
   if (oceanReady) {
     context.clearRect(0, 0, width, height);
-    if (shipOut < 1) {
+    {
       // 近側船舷線：船首跟著船身位移，船尾端留在水裡
       const edgePoints = hasLayout
         ? Array.from({ length: 9 }, (_, index) => {
@@ -144,10 +153,16 @@ function drawFrame(progress) {
         })
         : null;
       const wake = hasLayout ? { edgePoints, opacity: wakeOpacity, burst } : null;
-      ocean.draw(seaTime, layout, wake, seaOut);
-      if (frontFoam) frontFoam.draw(seaTime, layout, wake, seaOut);
-    } else if (frontFoam) {
-      frontFoam.draw(seaTime, null, null);
+      // ASCII 階段（分界線以下看得到字元）：先用「灰白沫」版本畫一次取樣，再畫回一般版本
+      const now = performance.now();
+      if (hasLayout && frontFoam && shipOut > 0 && !reducedMotion.matches && now - lastLiveTime >= liveIntervalMs) {
+        lastLiveTime = now;
+        renderLiveAscii(wake, shiftX, shiftY);
+      }
+      if (shipOut < 1 || !hasLayout) {
+        ocean.draw(seaTime, layout, wake, seaOut);
+        if (frontFoam) frontFoam.draw(seaTime, layout, wake, seaOut);
+      }
     }
   } else {
     if (frontFoam) frontFoam.draw(seaTime, null, null);   // 清掉船前白沫圖層
@@ -157,6 +172,7 @@ function drawFrame(progress) {
   context.fillStyle = `rgba(250, 251, 252, ${paper})`;
   context.fillRect(0, 0, width, height);
   if (!hasLayout) return;
+  if (asciiIsLive && (!oceanReady || reducedMotion.matches)) drawStaticAscii();   // 退路：沒有即時取樣時回到定案的靜態 ASCII
 
   const { left, top } = layout;
 
@@ -175,12 +191,62 @@ function drawFrame(progress) {
     context.beginPath();
     context.rect(0, wipeY, width, height - wipeY);
     context.clip();
-    context.drawImage(asciiLayer, left + shiftX, top + shiftY, shipWidth, shipHeight);   // 與彩色船同樣的位移，過場時兩艘船疊得起來
+    // 靜態版用與彩色船同樣的位移；即時版位移已畫進字元裡
+    context.drawImage(asciiLayer, left + (asciiIsLive ? 0 : shiftX), top + (asciiIsLive ? 0 : shiftY), shipWidth, shipHeight);
     context.restore();
   }
   // 浪花畫在船的前面，蓋住被水線切掉的船底邊緣
   // WebGL 尾流已經畫在海面層；只有退回 2D 海面時才用舊的 2D 浪花
   if (!oceanReady && wakeOpacity > 0) water.drawWake(context, layout, phase, cycleSeconds, shiftX, shiftY, wakeOpacity, burst);
+}
+
+function drawStaticAscii() {
+  asciiContext.clearRect(0, 0, asciiLayer.width, asciiLayer.height);
+  drawAscii(asciiContext, grid, asciiFit);
+  asciiIsLive = false;
+}
+
+/**
+ * 即時 ASCII：把「海面層（只有灰白沫）→ 彩色船 → 船前白沫層」疊在一張小圖上，
+ * 縮成「欄 × 列」，每格依亮度換成字元。小圖與船圖同一個範圍，字格才會對齊；
+ * 船身位移已經畫進小圖，所以即時版的 ASCII 層不必再位移
+ * @param {object} wake 尾流資料
+ * @param {number} shiftX 船身左右位移
+ * @param {number} shiftY 船身上下位移
+ */
+function renderLiveAscii(wake, shiftX, shiftY) {
+  // 取樣小圖的長寬比與字格相同（字格是 9:16 的長方形），和船圖的長寬比不同，橫向與縱向要分開算縮放
+  const scaleX = liveSource.width / layout.width;
+  const scaleY = liveSource.height / layout.height;
+  liveSourceContext.setTransform(1, 0, 0, 1, 0, 0);
+  liveSourceContext.fillStyle = '#fafbfc';
+  liveSourceContext.fillRect(0, 0, liveSource.width, liveSource.height);
+  const copyLayer = canvas => {
+    const ratio = canvas.width / width;
+    liveSourceContext.drawImage(canvas, layout.left * ratio, layout.top * ratio, layout.width * ratio, layout.height * ratio,
+      0, 0, liveSource.width, liveSource.height);
+  };
+  ocean.draw(seaTime, layout, wake, 1, 1);
+  copyLayer(oceanCanvas);
+  liveSourceContext.save();
+  liveSourceContext.setTransform(scaleX, 0, 0, scaleY, -layout.left * scaleX, -layout.top * scaleY);
+  liveSourceContext.clip(waterlineClip(layout.left, layout.top, layout.width, layout.height, shiftX, shiftY, 1));
+  liveSourceContext.drawImage(picture, layout.left + shiftX, layout.top + shiftY, layout.width, layout.height);
+  liveSourceContext.restore();
+  frontFoam.draw(seaTime, layout, wake, 1, 1);
+  copyLayer(frontCanvas);
+
+  liveSmallContext.imageSmoothingQuality = 'high';
+  liveSmallContext.drawImage(liveSource, 0, 0, liveSmall.width, liveSmall.height);
+  const pixels = liveSmallContext.getImageData(0, 0, liveSmall.width, liveSmall.height).data;
+  const light = new Float32Array(liveSmall.width * liveSmall.height);
+  for (let cell = 0; cell < light.length; cell++) {
+    const offset = cell * 4;
+    light[cell] = (pixels[offset] * 0.2126 + pixels[offset + 1] * 0.7152 + pixels[offset + 2] * 0.0722) / 255;
+  }
+  asciiContext.clearRect(0, 0, asciiLayer.width, asciiLayer.height);
+  drawAscii(asciiContext, { columns: liveSmall.width, rows: liveSmall.height, light }, asciiFit);
+  asciiIsLive = true;
 }
 
 function resizeStage() {
@@ -203,7 +269,12 @@ function resizeStage() {
     asciiLayer.width = Math.max(1, Math.round(shipWidth * pixelRatio));
     asciiLayer.height = Math.max(1, Math.round(shipHeight * pixelRatio));
     asciiContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    drawAscii(asciiContext, grid, { ...fit, left: 0, top: 0 });
+    asciiFit = { ...fit, left: 0, top: 0 };
+    drawStaticAscii();
+    liveSource.width = grid.columns * 4;
+    liveSource.height = grid.rows * 4;
+    liveSmall.width = grid.columns;
+    liveSmall.height = grid.rows;
   }
   requestFrame();
 }

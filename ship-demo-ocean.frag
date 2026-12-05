@@ -19,13 +19,15 @@ uniform vec2 uEdge[9];      // 近側船舷線：每點是（離船首的距離 
 uniform float uWakeOpacity; // 尾流濃度，轉場時淡出
 uniform float uBurst;
 uniform float uSeaFade;
+uniform float uLoopSeconds;   // 泡沫循環一圈的秒數（等於船的循環 20 秒）
+uniform float uInk;   // 1 = 給 ASCII 取樣用：白沫畫成中灰色（背景是近白），才會被換成字元
 uniform float uGridPitch;   // 經緯線格距（畫布像素），對應 CSS 的 48px
 // 背景底色：冷白底加上經緯線，與 ship-demo.scss 的 body 背景一致
 vec3 paperColor() {
   float cssPixel = uGridPitch / 48.0;
   float fromTop = uResolution.y - gl_FragCoord.y;
   float onLine = max(step(mod(gl_FragCoord.x, uGridPitch), cssPixel - 0.001), step(mod(fromTop, uGridPitch), cssPixel - 0.001));
-  return mix(vec3(0.980, 0.984, 0.988), vec3(0.890, 0.910, 0.929), onLine);
+  return mix(vec3(0.980, 0.984, 0.988), vec3(0.890, 0.910, 0.929), onLine * (1.0 - uInk));   // 取樣用的版本不要格線，不然格線會被換成字元
 }
 float gCover = 0.0;   // 這個像素是否已被白色背景蓋住（0 到 1）   // 0 = 海面完整，1 = 海面全透明（只剩跟著船的白沫）
 uniform float uFront;       // 1 = 船前白沫圖層：只畫水線邊的白沫，輸出帶透明度，蓋在船的前面       // 0 到 1，落水瞬間尾流變寬變濃
@@ -98,6 +100,20 @@ float foamNoise(vec2 point) {
 const float foamMaxAlpha = 0.9;
 
 // 尾流：沿兩舷往後拉開的兩條白沫帶，帶青綠色光暈；兩帶之間偏暗，只有稀疏的細泡沫
+// 可循環的泡沫雜訊：每 uLoopSeconds 秒（與船的 20 秒循環一致）回到完全相同的畫面
+// 做法：同一張雜訊取「現在的位置」與「晚一個循環的位置」兩份，依循環進度交叉混合；
+// 進度 0 時只有第一份，進度 1 時只有第二份，而第二份在進度 1 的位置恰好等於第一份在進度 0 的位置
+float foamLoop(float distanceBehind, float lateral, vec2 scale, float time, float foamFlow) {
+  float loopTime = mod(time, uLoopSeconds);
+  float weight = loopTime / uLoopSeconds;
+  float current = foamNoise(vec2((distanceBehind - foamFlow * loopTime) * scale.x, lateral * scale.y));
+  float next = foamNoise(vec2((distanceBehind - foamFlow * (loopTime - uLoopSeconds)) * scale.x, lateral * scale.y));
+  // 兩份混合會讓對比變低，用變異數補回，泡沫的疏密在循環中段才不會變淡
+  float mean = 0.45;
+  float norm = inversesqrt((1.0 - weight) * (1.0 - weight) + weight * weight);
+  return mean + (mix(current, next, weight) - mean) * norm;
+}
+
 vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   float distanceBehind = (ground.x - uWakeOrigin.x) / uWakeLength;
   float lateral = (ground.y - uWakeOrigin.y) / uWakeLength;
@@ -114,7 +130,7 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   float bowWider = 1.0 + 0.3333 * (1.0 - smoothstep(0.0, 0.35, behind));
   float bandWidth = (0.012 + 0.009 * behind) * widen * bowWider;
   // 白沫帶的邊緣用雜訊撕開，輪廓才不會是一條乾淨的曲線
-  float bandTear = foamNoise(vec2(distanceBehind * 26.0 - time * foamFlow * 26.0, lateral * 80.0)) - 0.5;
+  float bandTear = foamLoop(distanceBehind, lateral, vec2(26.0, 80.0), time, foamFlow) - 0.5;
   float offset = (fromCenter - bandCenter) / bandWidth + bandTear * 0.9;
   float band = exp(-offset * offset);
   // 船體極大、從遠處看，像浮標一樣只在水線邊有一圈白沫，船尾之後迅速消失，不拖長長的尾巴
@@ -122,8 +138,7 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
 
   // 蕾絲狀：高頻雜訊沿水流往船尾移動，帶的中心泡沫密、邊緣只剩破碎的亮點
   // 船體極大：泡沫的紋理要粗、要大塊，跟著水緩緩漂，不要細碎快速的游艇式泡沫
-  vec2 foamPoint = vec2((distanceBehind - time * foamFlow) * 18.0, lateral * 58.0);
-  float lace = foamNoise(foamPoint);
+  float lace = foamLoop(distanceBehind, lateral, vec2(18.0, 58.0), time, foamFlow);
   // 落水時，緊貼船舷的一圈窄帶變濃，不往外擴散
   float hugOffset = (fromCenter - (halfBeam - 0.002)) / 0.013;
   // 沿整條船舷都有（船腹到船尾也要），只從船首起漸入、船尾端稍減，不吃上面 fade 的快速衰減
@@ -143,7 +158,7 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   // 兩帶之間（船尾之後）：偏暗的亂流，只有稀疏的細泡沫
   float wash = 0.4 * smoothstep(0.8, 1.05, distanceBehind) * (1.0 - smoothstep(1.05, 1.3, distanceBehind)) * (1.0 - smoothstep(halfBeam * 0.7, halfBeam * 1.5, fromCenter)) * exp(-max(distanceBehind - 1.0, 0.0) * 1.3);
   color *= 1.0 - 0.3 * wash * uWakeOpacity * (1.0 - uFront) * (1.0 - gCover);
-  float streaks = foamNoise(vec2((distanceBehind - time * foamFlow) * 22.0, lateral * 68.0));
+  float streaks = foamLoop(distanceBehind, lateral, vec2(22.0, 68.0), time, foamFlow);
   foam = max(foam, wash * smoothstep(0.62, 0.8, streaks) * 0.7);
 
   // 泡沫的色澤：稀薄處偏青綠，濃密處才是純白；再乘上一點雜訊，不要整片一樣亮
@@ -164,6 +179,7 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   vec3 foamColor = mix(vec3(0.45, 0.80, 0.77), vec3(0.88, 0.97, 0.96), thickness * 0.8) * (0.9 + 0.1 * lace);
   // 海面淡成透明（紙色）後，白沫底下的青綠也跟著變成背景的純白
   foamColor = mix(foamColor, paperColor(), gCover);
+  foamColor = mix(foamColor, vec3(0.58) * (0.85 + 0.15 * lace), uInk);
   color = mix(color, foamColor, clamp(foam, 0.0, 1.0) * uWakeOpacity * foamMaxAlpha);
 
   // 船尾之後的行駛軌跡：很淡、很長，沿航向慢慢變寬變透明，只有稀疏的細碎泡沫與一點淡青色
@@ -173,7 +189,7 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   float trailWidth = halfBeam * 1.2 + 0.07 * sternDistance;
   float trailAcross = exp(-pow(lateral / trailWidth, 2.0));
   float trailAlong = smoothstep(0.9, 1.15, distanceBehind) * (1.0 - smoothstep(1.0, trailEnd, distanceBehind));
-  float trailNoise = foamNoise(vec2((distanceBehind - time * foamFlow) * 12.0, lateral * 38.0));
+  float trailNoise = foamLoop(distanceBehind, lateral, vec2(12.0, 38.0), time, foamFlow);
   float trail = trailAcross * trailAlong * (1.0 - uFront) * (1.0 - gCover);   // 海面透明後，船尾軌跡的海色也要一起退掉
   color = mix(color, vec3(0.10, 0.52, 0.48), trail * 0.4 * uWakeOpacity);
   color = mix(color, vec3(0.80, 0.95, 0.94), trail * smoothstep(0.5, 0.8, trailNoise) * 0.5 * uWakeOpacity);
