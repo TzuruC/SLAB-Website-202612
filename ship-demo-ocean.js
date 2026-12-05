@@ -100,7 +100,7 @@ function buildWakeGeometry(edgePoints, centerX, centerY, unit) {
  * 建立 WebGL2 海面。不支援 WebGL2 或著色器編譯失敗時回傳 null，呼叫端退回 2D 畫法
  * @param {HTMLCanvasElement} canvas 海面專用的畫布
  * @param {boolean} [front] true = 船前白沫圖層：透明底，只畫水線邊的白沫，疊在船的上面
- * @returns {{resize: Function, draw: Function}|null} 海面控制物件
+ * @returns {{isLost: Function, resize: Function, draw: Function}|null} 海面控制物件
  */
 export function createOcean(canvas, front = false) {
   const gl = canvas.getContext('webgl2', { alpha: front, premultipliedAlpha: true, antialias: false });
@@ -139,8 +139,15 @@ export function createOcean(canvas, front = false) {
   };
   const vertexArray = gl.createVertexArray();
   let renderRatio = 1;
+  let lost = false;
+  // GPU 重置或被系統回收時不再嘗試繪製，呼叫端改用 2D 畫法
+  canvas.addEventListener('webglcontextlost', event => {
+    event.preventDefault();
+    lost = true;
+  });
 
   return {
+    isLost: () => lost,
     // 海面細節很柔，渲染解析度上限 1.25 倍就夠，省下手機的 GPU 負擔
     resize(width, height) {
       renderRatio = Math.min(window.devicePixelRatio || 1, 1.25);
@@ -155,6 +162,7 @@ export function createOcean(canvas, front = false) {
      * @param {{edgePoints: number[][], opacity: number, burst: number}} [wake] 尾流：edgePoints 是近側船舷線在畫面上的 9 個點（CSS 像素，由船首到船尾）
      */
     draw(seaTime, layout, wake) {
+      if (lost) return;
       const centerX = layout ? layout.left + layout.width / 2 : canvas.width / renderRatio / 2;
       const centerY = layout ? layout.top + layout.height / 2 : canvas.height / renderRatio / 2;
       const unit = layout ? layout.height : canvas.height / renderRatio * 0.79;

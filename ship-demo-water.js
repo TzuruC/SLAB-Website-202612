@@ -137,9 +137,10 @@ export function createWater(seaPicture) {
     const relativeDriftX = driftX / shipWidth;
     const relativeDriftY = driftY / shipHeight;
     context.lineCap = 'round';
-    const widen = 1 + 0.6 * burst;
+    const widen = 1 + 0.1 * burst;
+    // 船體極大，像浮標一樣只在船舷水線邊有白沫，不畫拖長的船尾尾流
     // 底層：沿船側連續的半透明白沫帶
-    for (const isTail of [false, true]) {
+    for (const isTail of [false]) {
       const [startX, startY] = wakePoint(0, isTail, 0, relativeDriftX, relativeDriftY);
       const [endX, endY] = wakePoint(1, isTail, 0, relativeDriftX, relativeDriftY);
       const wash = context.createLinearGradient(startX * shipWidth, startY * shipHeight, endX * shipWidth, endY * shipHeight);
@@ -164,6 +165,7 @@ export function createWater(seaPicture) {
     // 上層：大量柔邊氣泡沿路徑往後流；船首浪每循環 2 圈、船尾浪 1 圈，接點無縫
     const loops = (phase / cycleSeconds);
     for (const streak of boundStreaks) {
+      if (streak.tail) continue;
       const progress = (streak.phase + loops * (streak.tail ? 1 : 2)) % 1;
       const spread = streak.offset * (streak.tail ? 0.045 + 0.13 * progress : 0.036 + 0.029 * progress) * widen;
       const [pointX, pointY] = wakePoint(progress, streak.tail, spread, relativeDriftX, relativeDriftY);

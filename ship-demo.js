@@ -80,9 +80,10 @@ function plunge(time, start) {
  */
 function waterlineClip(left, top, shipWidth, shipHeight, driftX, driftY, depth) {
   const path = new Path2D();
-  const inset = -0.02 * depth;
   const points = [];
   for (let step = 0; step <= 24; step++) {
+    // 船鼻艏（船首一帶）的球鼻與紅色船底要完整露出來，水線的裁切從船首往船尾才逐漸加深
+    const inset = -0.02 * depth * smooth((step / 24 - 0.04) / 0.4);
     const [pointX, pointY] = wakePoint(step / 24, false, inset, driftX / shipWidth, driftY / shipHeight);
     points.push([left + pointX * shipWidth, top + pointY * shipHeight]);
   }
@@ -121,7 +122,8 @@ function drawFrame(progress) {
   const burst = reducedMotion.matches ? 0
     : clamp(plungeStarts.reduce((sum, start) => sum + plunge(phase - foamLagSeconds, start), 0));
 
-  if (ocean) {
+  const oceanReady = ocean && !ocean.isLost();   // WebGL 掉了就退回 2D 海面
+  if (oceanReady) {
     context.clearRect(0, 0, width, height);
     if (paper < 1) {
       // 近側船舷線：船首跟著船身位移，船尾端留在水裡
@@ -138,6 +140,7 @@ function drawFrame(progress) {
       frontFoam.draw(seaTime, null, null);
     }
   } else {
+    if (frontFoam) frontFoam.draw(seaTime, null, null);   // 清掉船前白沫圖層
     water.drawSea(context, width, height, seaTime);
   }
   context.fillStyle = `rgba(250, 251, 252, ${paper})`;
@@ -196,7 +199,7 @@ function drawFrame(progress) {
   paintShip();
   // 浪花畫在船的前面，蓋住被水線切掉的船底邊緣
   // WebGL 尾流已經畫在海面層；只有退回 2D 海面時才用舊的 2D 浪花
-  if (!ocean && wakeOpacity > 0) water.drawWake(context, layout, phase, cycleSeconds, shiftX, shiftY, wakeOpacity, burst);
+  if (!oceanReady && wakeOpacity > 0) water.drawWake(context, layout, phase, cycleSeconds, shiftX, shiftY, wakeOpacity, burst);
 }
 
 function resizeStage() {
