@@ -399,3 +399,11 @@
 - ship-demo-ascii.js：新增 hashCell()、pickSparkleCells() 與 sparkleGlyphs／sparkleReach／sparkleChance
 - ship-demo.js：renderLiveAscii() 拆成 composeLiveSource()、readLiveLight()；新增 findSparkleCells()（疊 8 個時間點的浪花找出浪花出現過的位置，避開不位移的船身剪影，挑出固定的閃爍點，尺寸改變後重挑）；閃爍點位置固定，字元每 0.25 秒換一個，只放在空白的海面格（亮度 > 0.93），不放在船身
 - 驗證：p=2 截圖，閃爍點零星出現在浪花右側與下方，船身上沒有
+
+## 2026-12-05 字元放大嘗試後還原
+- 即時版字元放大（liveCharScale 0.7）效果不好，已還原到 b1ae3f3 的字元大小
+
+## 2026-12-05 手機版靜態模式（方案 A）
+- ship-demo.js：新增 liteQuery（max-width 767px 且 pointer: coarse）與 isStill()；手機或減少動態時 phase／seaTime 不前進、船不浮動、不播浪花、ASCII 用定案的靜態版；手機版只在換分鏡的滑入過程持續畫，靜止時不再排下一幀
+- 驗證：390×844 觸控模擬，分鏡 1 與分鏡 3 都是靜態畫面（截圖的船被右側裁掉，推測是無頭瀏覽器視窗最小寬度造成，待實機確認）
+- 批次 5 再量效能

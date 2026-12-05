@@ -24,6 +24,10 @@ let lastLiveTime = -Infinity;
 let sparkleCells = null;   // 固定的閃爍點（格子編號）；尺寸改變後作廢，下次取樣前重新挑
 const sparkleTickSeconds = 0.25;   // 閃爍點的字元每隔幾秒換一次
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+// 手機版（窄螢幕＋觸控）：為了效能只放靜態畫面，船、浪花、海面都不持續動，也不做即時 ASCII，
+// 只有滾動換分鏡的那一段滑入動畫會播。桌機與平板仍是完整動畫
+const liteQuery = window.matchMedia('(max-width: 767px) and (pointer: coarse)');
+const isStill = () => reducedMotion.matches || liteQuery.matches;
 const shipUrl = import.meta.env.BASE_URL + encodeURI('assets/hero/藍紅船身彩色貨櫃船-2R.png');
 const asciiUrl = import.meta.env.BASE_URL + encodeURI('assets/hero/藍紅船身彩色貨櫃船-2R-ascii.txt');
 const seaUrl = import.meta.env.BASE_URL + 'assets/hero/fleet-voyage.jpg';
@@ -54,7 +58,7 @@ function drawFrame(progress) {
   const hasLayout = Boolean(layout);
   const shipWidth = hasLayout ? layout.width : 0;
   const shipHeight = hasLayout ? layout.height : 0;
-  const { shiftX, shiftY, burst } = shipMotion(phase, shipWidth, reducedMotion.matches);   // 三個分鏡船都持續輕輕浮動；ASCII 船用同一組位移，才會和彩色船對齊
+  const { shiftX, shiftY, burst } = shipMotion(phase, shipWidth, isStill());   // 三個分鏡船都持續輕輕浮動；ASCII 船用同一組位移，才會和彩色船對齊
   const wakeOpacity = 1;
   // 第二步像 slideInUp：ASCII 畫面從下緣往上滑入，蓋住彩色船與浪花（分界線以下是 ASCII）
   const wipeY = height * (1 - shipOut);
@@ -72,7 +76,7 @@ function drawFrame(progress) {
       const wake = hasLayout ? { edgePoints, opacity: wakeOpacity, burst } : null;
       // ASCII 階段（分界線以下看得到字元）：先用「灰白沫」版本畫一次取樣，再畫回一般版本
       const now = performance.now();
-      if (hasLayout && frontFoam && shipOut > 0 && !reducedMotion.matches && now - lastLiveTime >= liveIntervalMs) {
+      if (hasLayout && frontFoam && shipOut > 0 && !isStill() && now - lastLiveTime >= liveIntervalMs) {
         lastLiveTime = now;
         renderLiveAscii(wake, shiftX, shiftY);
       }
@@ -89,7 +93,7 @@ function drawFrame(progress) {
   context.fillStyle = `rgba(250, 251, 252, ${paper})`;
   context.fillRect(0, 0, width, height);
   if (!hasLayout) return;
-  if (asciiIsLive && (!oceanReady || reducedMotion.matches)) drawStaticAscii();   // 退路：沒有即時取樣時回到定案的靜態 ASCII
+  if (asciiIsLive && (!oceanReady || isStill())) drawStaticAscii();   // 退路：沒有即時取樣時回到定案的靜態 ASCII
 
   const { left, top } = layout;
 
@@ -261,14 +265,14 @@ function animate(time) {
       progress = target;
     } else {
       const step = elapsed / transitionMs;
-      {   // 三個分鏡都持續播放（海面透明、ASCII 階段船仍輕輕浮動）
+      if (!isStill()) {   // 三個分鏡都持續播放（海面透明、ASCII 階段船仍輕輕浮動）；手機版時間不前進，畫面是靜態的
         phase = (phase + elapsed / 1000) % cycleSeconds;
         seaTime += elapsed / 1000;
       }
       progress = target > progress ? Math.min(target, progress + step) : Math.max(target, progress - step);
     }
   }
-  const playing = picture && !reducedMotion.matches && true;
+  const playing = picture && !reducedMotion.matches && (!isStill() || progress !== target);   // 手機版只有換分鏡的過程才需要持續畫
   previousTime = playing ? time : undefined;
   scene.style.setProperty('--hint-opacity', progress === target ? '1' : '0');
   drawFrame(progress);
@@ -328,6 +332,7 @@ scene.addEventListener('touchend', event => {
 }, { passive: true });
 scene.addEventListener('touchcancel', () => { touchStartY = undefined; });
 reducedMotion.addEventListener('change', requestFrame);
+liteQuery.addEventListener('change', requestFrame);
 document.addEventListener('visibilitychange', () => { previousTime = undefined; });
 resizeStage();
 
