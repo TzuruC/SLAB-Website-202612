@@ -123,7 +123,7 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   // 落水時，最白的只有緊貼船舷的那一圈；外側較寬的白沫帶反而降低濃度，不能比它白
   // 船艏一帶白沫要連續不能有破洞：額外加濃，讓蕾絲雜訊的缺口補起來
   float bowSolid = 1.0 - smoothstep(0.0, 0.3, behind);
-  float density = band * fade + hug * 1.3 + 0.55 * bowSolid * band;
+  float density = band * fade + hug * 1.3 + 0.55 * bowSolid * band * fade;   // 要乘 fade，否則船首前方的水面也會長出白沫條紋
   float foam = smoothstep(0.48, 0.74, lace + (density - 0.75) * 0.8);
 
   // 青綠色光暈：白沫周圍較寬的充氣海水
@@ -162,26 +162,6 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   color = mix(color, vec3(0.10, 0.52, 0.48), trail * 0.4 * uWakeOpacity);
   color = mix(color, vec3(0.80, 0.95, 0.94), trail * smoothstep(0.5, 0.8, trailNoise) * 0.5 * uWakeOpacity);
 
-
-  // 船鼻艏的水花：從船頭往兩側後方拉出兩道拋物線的水花弧，船壓進水時加寬。
-  // 它永遠都在，只是濃淡隨水面極慢起伏（週期約 11 秒）；船前圖層只畫近側，免得蓋到船另一邊
-  float bowSign = sign(edgeLateral(0.25));
-  float bowSide = mix(1.0, smoothstep(-0.01, 0.006, lateral * bowSign), uFront);
-  float bowPulse = 0.5 + 0.5 * sin(time * 0.55 + 1.7);
-  float bowGrow = 1.0 + 0.5 * uBurst;
-  // 船頭這一帶在畫面上被透視放大，距離換成「船鼻艏尺度」（放大 3 倍後再套下面的形狀）
-  float bowAlong = distanceBehind * 3.0;
-  float bowAcross = lateral * 3.0;
-  // 邊緣雜訊：讓水花弧的位置有一點不規則（原本套在球鼻上的橢圓白沫片太幾何，已拿掉）
-  float edgeCoarse = foamNoise(vec2(bowAlong * 9.0 - time * foamFlow * 1.5, bowAcross * 55.0));
-  // 拋物線水花弧：從船頭往兩側後方展開，越往後越細、越淡
-  float archCenter = 26.0 * bowAcross * bowAcross + 0.057;
-  float archWidth = 0.011 * bowGrow;
-  float archRidge = exp(-pow((bowAlong - archCenter + (edgeCoarse - 0.5) * 0.04) / archWidth, 2.0));
-  float archAlong = smoothstep(0.012, 0.024, abs(bowAcross)) * (1.0 - smoothstep(0.045, 0.078, abs(bowAcross)));
-  float archAlpha = archRidge * archAlong * smoothstep(0.3, 0.6, lace + 0.25) * (0.7 + 0.3 * bowPulse);
-  float bowAlpha = clamp(archAlpha, 0.0, 1.0) * bowSide;
-  color = mix(color, vec3(0.93, 0.99, 0.98), bowAlpha * uWakeOpacity * foamMaxAlpha);
 
   return color;
 }
