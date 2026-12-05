@@ -1,0 +1,15 @@
+﻿.site-header.is-pinned {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 20;
+  box-shadow: 0 2px 12px #102c411a;
+}
+html { scroll-padding-top: calc(var(--nav-height, 100px) + 12px); }
+.site-header nav { flex-wrap: wrap; }
+.site-header .page-label {
+  font: inherit;
+  font-size: .75em;
+  letter-spacing: normal;
+  color: inherit;
+  white-space: nowrap;
+}

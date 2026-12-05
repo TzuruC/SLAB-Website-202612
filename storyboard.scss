@@ -1,0 +1,19 @@
+.cargo-intro { padding: clamp(68px,8vw,124px) 6vw clamp(40px,5vw,80px); border-top: 1px solid #bdc9c8; text-align: center; }
+.cargo-intro h2 { margin: 0 0 clamp(28px,4vw,56px); font-size: clamp(32px,3.8vw,60px); line-height: 1.5; }
+.cargo-intro h2 span { color: #087998; }
+.cargo-intro p { max-width: 36em; margin: 0 auto; line-height: 2; text-wrap: balance; }
+.cargo-intro p + p { margin-top: 1.6em; }
+.chapter.fieldwork { border-top: 0; padding-top: 0; }
+.fieldwork { display: block; padding-inline: 0; }
+
+.field-strip { overflow-x: auto; scrollbar-width: none; }
+.field-strip::-webkit-scrollbar { display: none; }
+.field-track,.field-sequence { display: flex; width: max-content; }
+.field-sequence { --gap: clamp(8px,1vw,16px); align-items: center; gap: var(--gap); padding: 12px var(--gap) 20px 0; }
+.field-sequence img { width: clamp(168px,16vw,270px); height: auto; aspect-ratio: 1.05; object-fit: cover; border-radius: 4px; }
+.field-sequence img:nth-child(3n + 1) { align-self: flex-start; aspect-ratio: 1.4; width: clamp(220px,22vw,370px); }
+.field-sequence img:nth-child(3n + 2) { aspect-ratio: .88; }
+.field-sequence img:nth-child(3n) { margin-top: 32px; }
+.field-link { display: inline-block; margin: 14px 7vw 0; text-decoration: underline; text-underline-offset: 4px; }
+
+.field-strip { cursor: grab; user-select: none; } .field-strip.dragging { cursor: grabbing; }

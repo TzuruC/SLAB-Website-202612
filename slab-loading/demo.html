@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SLAB Loading 掛載範例</title>
+<link rel="stylesheet" href="slab-loading.css">
+<style>
+    body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #fff; color: #333; font: 14px "Segoe UI", "Microsoft JhengHei", sans-serif; }
+</style>
+</head>
+<body>
+<!-- 放在 <body> 最前面；data-auto-finish="false" 表示由頁面自己呼叫 SlabLoading.finish() -->
+<script src="slab-loading.js" data-auto-finish="false"></script>
+
+<h1>頁面內容</h1>
+<p>這個範例模擬 3 秒的載入，之後呼叫 SlabLoading.finish()。</p>
+<button id="replay-button" type="button">重播</button>
+
+<script>
+    function simulateLoading() { setTimeout(function () { SlabLoading.finish(); }, 3000); }
+    document.getElementById("replay-button").addEventListener("click", function () {
+        SlabLoading.start();
+        simulateLoading();
+    });
+    simulateLoading();
+</script>
+</body>
+</html>

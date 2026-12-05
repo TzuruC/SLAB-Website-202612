@@ -1,0 +1,84 @@
+/* [掛載套件] SLAB loading screen 樣式。所有 class、變數、keyframes 都加 slab-loading 前綴，避免與宿主網站衝突 */
+
+@property --slab-loading-reveal-angle { syntax: "<angle>"; inherits: false; initial-value: 360deg; }
+@property --slab-loading-fill-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+
+/* 可由宿主網站覆寫的設定；時間單位為毫秒（不帶單位） */
+.slab-loading {
+    --slab-loading-bg: #1a1a1a;
+    --slab-loading-logo-dim: #3a3a3a;
+    --slab-loading-logo-bright: #f0f0f0;
+    --slab-loading-text-color: #8a8a8a;
+    --slab-loading-logo-size: clamp(96px, 14vw, 160px);
+    --slab-loading-z-index: 9999;
+    --slab-loading-enter-ms: 2200;
+    --slab-loading-done-ms: 900;
+    --slab-loading-exit-ms: 700;
+    --slab-loading-reveal-angle: 360deg;
+    --slab-loading-fill-angle: 0deg;
+
+    position: fixed; inset: 0; z-index: var(--slab-loading-z-index);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 28px; background: var(--slab-loading-bg);
+}
+.slab-loading[hidden] { display: none; }
+html.slab-loading-lock { overflow: hidden; }
+
+/* 文字 */
+.slab-loading-text { font: 12px/1 "Segoe UI", "Microsoft JhengHei", sans-serif; letter-spacing: .4em; text-indent: .4em; color: var(--slab-loading-text-color); }
+.slab-loading-text-state-done { display: none; color: var(--slab-loading-logo-bright); }
+.slab-loading[data-phase="done"] .slab-loading-text-state-loading,
+.slab-loading[data-phase="exit"] .slab-loading-text-state-loading { display: none; }
+.slab-loading[data-phase="done"] .slab-loading-text-state-done,
+.slab-loading[data-phase="exit"] .slab-loading-text-state-done { display: inline; }
+.slab-loading-text-dots span { animation: slab-loading-dot-blink 1.2s infinite both; }
+.slab-loading-text-dots span:nth-child(2) { animation-delay: .2s; }
+.slab-loading-text-dots span:nth-child(3) { animation-delay: .4s; }
+.slab-loading[data-phase="enter"] .slab-loading-text { animation: slab-loading-text-enter calc(var(--slab-loading-enter-ms) * 1ms) ease both; }
+
+/* Logo：暗灰底層 + 雷達亮光 + 完成亮白層，皆以 logo 輪廓遮罩 */
+.slab-loading-logo {
+    --slab-loading-logo-mask: url("data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 946 1067%22><path d=%22M473,63.7C213.9,63.7,3.2,274.4,3.2,533.5c0,259.1,210.8,469.8,469.8,469.8c259.1,0,469.8-210.8,469.8-469.8 C942.8,274.4,732.1,63.7,473,63.7z M71.7,725.6h225.3v74.2H116.8C99.5,776.7,84.4,751.8,71.7,725.6z M258.3,143.9 c30.2-16.7,62.5-30,96.4-39.4v100.3h-96.4V143.9z M233.4,204.9h-60c18.6-17,38.7-32.4,60-46.1V204.9z M487.1,841.7V389l164,147 L487.1,841.7z M354.7,411.6v8.2H233.6l70.4-91.3L354.7,411.6z M379.6,452.4l72.8,119.3l-72.8,21.6V452.4z M462.2,540l-82.6-135.4 V229.8h82.6V540z M354.7,444.7v79.1H216.3v-79.1H354.7z M354.7,548.7v52.1l-138.4,41.1v-93.2H354.7z M297.1,643.9v56.8h-191 L297.1,643.9z M322,636.5l140.2-41.7v105.8H322V636.5z M652.7,504L512.9,378.6h139.8V504z M503.2,353.7l149.5-79.9v79.9H503.2z M677.6,260.6l88.9-47.5v140.6h-88.9V260.6z M515.9,318.7l122.3-198.3c43,17.2,82.6,41,117.8,70L515.9,318.7z M487.1,318V88.8 c44.3,1.4,87.1,9.3,127.3,22.8L487.1,318z M462.2,204.9h-82.6V98.5c26.7-5.7,54.3-9.1,82.6-9.8V204.9z M354.7,229.8v134l-39.1-64 l-0.6,0.4v-1.6h-56.7v-68.7H354.7z M276.5,323.4l-71.7,92.9L99.3,323.4H276.5z M171.1,419.8H42.8c7.8-29.5,18.6-57.9,32-84.7 L171.1,419.8z M191.4,444.7v79.1H28.2c0.6-27,3.6-53.5,8.8-79.1H191.4z M191.4,548.7v100.6L56.3,689.5c-16.5-44-26.3-91.4-28-140.7 H191.4z M322,725.6h140.2v74.2H322V725.6z M462.2,824.7v153.6C413.1,977.1,366,967.9,322,952V824.7H462.2z M487.1,889.1H740 c-70.9,53.4-158.2,86.1-252.9,89V889.1z M766.5,864.2H503.3l74.4-138.7h188.8V864.2z M591,700.6l85.8-159.9l-2.3-1.2h3.1V378.6h88.9 v322H591z M791.4,378.6h98.7c18,48.3,27.8,100.4,27.8,154.9c0,59.1-11.6,115.5-32.6,167.1h-93.9V378.6z M879.9,353.7h-88.5V223.1 C828.2,260.8,858.3,305,879.9,353.7z M148.2,229.8h85.2v68.7h-138C110.8,273.9,128.5,250.9,148.2,229.8z M136.9,824.7h160.2v117.4 C235.2,915.4,180.5,875,136.9,824.7z M791.4,843.9V725.6h82.9C853.2,769.5,825.1,809.4,791.4,843.9z%22/></svg>");
+    position: relative; width: var(--slab-loading-logo-size); aspect-ratio: 946 / 1067;
+}
+.slab-loading-layer { position: absolute; inset: 0; -webkit-mask: var(--slab-loading-logo-mask) center / contain no-repeat; mask: var(--slab-loading-logo-mask) center / contain no-repeat; }
+.slab-loading-dim { background: var(--slab-loading-logo-dim); }
+.slab-loading-complete { background: var(--slab-loading-logo-bright); }
+.slab-loading-sweep-beam {
+    position: absolute; left: 50%; top: 50%; width: 160%; aspect-ratio: 1; will-change: transform;
+    background: conic-gradient(from 0deg at 50% 50%, transparent 0deg, transparent 200deg, rgba(240,240,240,.15) 260deg, #fff 360deg);
+    transform: translate(-50%, -50%);
+    animation: slab-loading-radar calc(var(--slab-loading-enter-ms) * 1ms) linear infinite;
+}
+
+/* 入場：雷達轉第一圈，亮頭掃過處顯現 logo；--slab-loading-enter-ms 同時是雷達每圈時間 */
+.slab-loading-reveal {
+    position: absolute; inset: 0;
+    -webkit-mask: conic-gradient(from -1deg at 50% 50%, #000 var(--slab-loading-reveal-angle), transparent var(--slab-loading-reveal-angle));
+    mask: conic-gradient(from -1deg at 50% 50%, #000 var(--slab-loading-reveal-angle), transparent var(--slab-loading-reveal-angle));
+}
+.slab-loading[data-phase="enter"] .slab-loading-reveal { animation: slab-loading-reveal calc(var(--slab-loading-enter-ms) * 1ms) linear 1; }
+
+/* 完成：亮白沿雷達方向順時針掃滿 logo */
+.slab-loading-fill {
+    position: absolute; inset: 0;
+    -webkit-mask: conic-gradient(from -1deg at 50% 50%, #000 var(--slab-loading-fill-angle), transparent var(--slab-loading-fill-angle));
+    mask: conic-gradient(from -1deg at 50% 50%, #000 var(--slab-loading-fill-angle), transparent var(--slab-loading-fill-angle));
+}
+.slab-loading[data-phase="done"] .slab-loading-logo { animation: slab-loading-glow calc(var(--slab-loading-done-ms) * 1ms) ease-out 1; }
+.slab-loading[data-phase="done"] .slab-loading-fill,
+.slab-loading[data-phase="exit"] .slab-loading-fill { animation: slab-loading-fill-sweep calc(var(--slab-loading-done-ms) * 1ms) linear forwards; }
+
+/* 退場：logo 向外發出一圈雷達 ping 環後淡出，畫面隨後淡出 */
+.slab-loading-logo::after { content: ""; position: absolute; left: 0; right: 0; top: 6%; bottom: 6%; border: 2px solid #fff; border-radius: 50%; opacity: 0; pointer-events: none; }
+.slab-loading[data-phase="exit"] { opacity: 0; pointer-events: none; transition: opacity calc(var(--slab-loading-exit-ms) * 0.6ms) ease-in calc(var(--slab-loading-exit-ms) * 0.4ms); }
+.slab-loading[data-phase="exit"] .slab-loading-logo { opacity: 0; transform: scale(.94); transition: opacity calc(var(--slab-loading-exit-ms) * 0.6ms) ease-in, transform calc(var(--slab-loading-exit-ms) * 0.6ms) ease-in; }
+.slab-loading[data-phase="exit"] .slab-loading-logo::after { animation: slab-loading-ping calc(var(--slab-loading-exit-ms) * 1ms) cubic-bezier(.2, .6, .3, 1) forwards; }
+
+@keyframes slab-loading-dot-blink { 0%, 80%, 100% { opacity: .15; } 40% { opacity: 1; } }
+@keyframes slab-loading-text-enter { 0%, 50% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes slab-loading-glow { 0%, 100% { filter: drop-shadow(0 0 0 rgba(255,255,255,0)); } 40% { filter: drop-shadow(0 0 1px rgba(255,255,255,.35)); } }
+@keyframes slab-loading-radar { from { transform: translate(-50%, -50%) rotate(-1deg); } to { transform: translate(-50%, -50%) rotate(359deg); } }
+@keyframes slab-loading-reveal { from { --slab-loading-reveal-angle: 0deg; } to { --slab-loading-reveal-angle: 360deg; } }
+@keyframes slab-loading-fill-sweep { from { --slab-loading-fill-angle: 0deg; } to { --slab-loading-fill-angle: 360deg; } }
+@keyframes slab-loading-ping { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(4); } }
