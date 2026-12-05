@@ -17,12 +17,20 @@ const liveSource = document.createElement('canvas');
 const liveSourceContext = liveSource.getContext('2d');
 const liveSmall = document.createElement('canvas');
 const liveSmallContext = liveSmall.getContext('2d', { willReadFrequently: true });
-const liveIntervalMs = 50;   // 約 20 fps，字元重畫很吃效能，不必每幀都更新
+const liveIntervalMs = 83;   // 約 12 fps，字元重畫很吃效能，不必每幀都更新
 let asciiFit;
 let asciiIsLive = false;
 let lastLiveTime = -Infinity;
 let sparkleCells = null;   // 固定的閃爍點（格子編號）；尺寸改變後作廢，下次取樣前重新挑
+const sparkleSteps = 8;   // 挑閃爍點時要疊幾個時間點的浪花
 const sparkleTickSeconds = 0.25;   // 閃爍點的字元每隔幾秒換一次
+// 開發用：網址加 ?fps 會顯示效能量測（ship-demo-fps.js），量完可以整段刪掉
+let fpsMeter;
+if (location.search.includes('fps')) {
+  import('./ship-demo-fps.js').then(({ createFpsMeter }) => {
+    fpsMeter = createFpsMeter(() => `分鏡進度 ${progress.toFixed(2)}／目標 ${target}　${isStill() ? '靜態模式' : '動畫模式'}`);
+  });
+}
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 // 手機版（窄螢幕＋觸控）：為了效能只放靜態畫面，船、浪花、海面都不持續動，也不做即時 ASCII，
 // 只有滾動換分鏡的那一段滑入動畫會播。桌機與平板仍是完整動畫
@@ -198,15 +206,23 @@ function readLiveLight() {
  * @returns {number[]} 格子編號
  */
 function findSparkleCells() {
-  const cellCount = liveSmall.width * liveSmall.height;
-  const foamEver = new Float32Array(cellCount).fill(1);
-  for (let step = 0; step < 8; step++) {
-    const time = step * cycleSeconds / 8;
-    const wake = { edgePoints: wakeEdgePoints(layout, 0, 0), opacity: 1, burst: shipMotion(time, layout.width, false).burst };
-    composeLiveSource(time, wake, 0, 0, false);
-    const light = readLiveLight();
-    for (let cell = 0; cell < cellCount; cell++) foamEver[cell] = Math.min(foamEver[cell], light[cell]);
-  }
+  const foamEver = new Float32Array(liveSmall.width * liveSmall.height).fill(1);
+  for (let step = 0; step < sparkleSteps; step++) collectFoamStep(step, foamEver);
+  return finishSparkleCells(foamEver);
+}
+
+/** 疊其中一個時間點的浪花（單獨一步，方便在背景分散到不同的影格去做） */
+function collectFoamStep(step, foamEver) {
+  const time = step * cycleSeconds / sparkleSteps;
+  const wake = { edgePoints: wakeEdgePoints(layout, 0, 0), opacity: 1, burst: shipMotion(time, layout.width, false).burst };
+  composeLiveSource(time, wake, 0, 0, false);
+  const light = readLiveLight();
+  for (let cell = 0; cell < foamEver.length; cell++) foamEver[cell] = Math.min(foamEver[cell], light[cell]);
+}
+
+/** 疊完浪花之後：算出船身剪影，再挑出固定的閃爍點 */
+function finishSparkleCells(foamEver) {
+  const cellCount = foamEver.length;
   // 船身剪影：沒有位移的彩色船縮成字格，有任何一點覆蓋就算船身
   const scaleX = liveSource.width / layout.width;
   const scaleY = liveSource.height / layout.height;
@@ -223,6 +239,29 @@ function findSparkleCells() {
   const onHull = new Uint8Array(cellCount);
   for (let cell = 0; cell < cellCount; cell++) onHull[cell] = alpha[cell * 4 + 3] > 8 ? 1 : 0;
   return pickSparkleCells(foamEver, onHull, liveSmall.width, liveSmall.height);
+}
+
+/**
+ * 事先在背景挑好閃爍點，不要等到第一次畫即時 ASCII 才算（那一幀要多畫 8 次浪花，會明顯卡一下）
+ * 每一小步各自排在不同的時間點，不集中在同一幀；中途縮放視窗就整批作廢
+ */
+let sparkleTimer;
+let sparkleGeneration = 0;
+function scheduleSparkleCells() {
+  clearTimeout(sparkleTimer);
+  const generation = ++sparkleGeneration;
+  let foamEver;   // 第一步才配置：呼叫時取樣小圖的尺寸可能還沒定好
+  const run = step => {
+    if (generation !== sparkleGeneration || sparkleCells || !layout || !picture || !ocean || ocean.isLost() || !frontFoam || isStill()) return;
+    if (step < sparkleSteps) {
+      if (!foamEver) foamEver = new Float32Array(liveSmall.width * liveSmall.height).fill(1);
+      collectFoamStep(step, foamEver);
+      sparkleTimer = setTimeout(() => run(step + 1), 120);
+    } else {
+      sparkleCells = finishSparkleCells(foamEver);
+    }
+  };
+  sparkleTimer = setTimeout(() => run(0), 800);
 }
 
 function resizeStage() {
@@ -247,6 +286,7 @@ function resizeStage() {
     asciiContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     asciiFit = { ...fit, left: 0, top: 0 };
     sparkleCells = null;
+    scheduleSparkleCells();
     drawStaticAscii();
     liveSource.width = grid.columns * 4;
     liveSource.height = grid.rows * 4;
@@ -276,6 +316,7 @@ function animate(time) {
   previousTime = playing ? time : undefined;
   scene.style.setProperty('--hint-opacity', progress === target ? '1' : '0');
   drawFrame(progress);
+  if (fpsMeter) fpsMeter(time);
   if (playing) requestFrame();
 }
 

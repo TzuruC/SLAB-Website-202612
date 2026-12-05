@@ -224,6 +224,12 @@ void main() {
     outColor = vec4(onBlack, alpha);
     return;
   }
+  // 白色背景已經完全蓋住海面（分鏡 2、3）：不必算海面的波浪，只畫白沫。
+  // 用 uniform 判斷，同一張畫面的每個像素走同一條路，不影響後面的偏微分運算
+  if (uSeaFade >= 0.999) {
+    outColor = vec4(applyWake(paperColor(), ground, uTime, foamFlow), 1.0);
+    return;
+  }
   vec2 point = ground * uUnit / (centerDistance * uWaveScale);
   vec2 footprintVector = fwidth(point);
   float footprint = max(footprintVector.x, footprintVector.y);
