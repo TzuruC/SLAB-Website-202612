@@ -29,6 +29,8 @@ vec3 paperColor() {
   float onLine = max(step(mod(gl_FragCoord.x, uGridPitch), cssPixel - 0.001), step(mod(fromTop, uGridPitch), cssPixel - 0.001));
   return mix(vec3(0.980, 0.984, 0.988), vec3(0.890, 0.910, 0.929), onLine * (1.0 - uInk));   // 取樣用的版本不要格線，不然格線會被換成字元
 }
+#define RIM_SHIFT 1.0
+float gLateralPerPixel = 0.0;   // 畫面一個像素在水面橫向佔幾倍船長（算細邊用）
 float gCover = 0.0;   // 這個像素是否已被白色背景蓋住（0 到 1）   // 0 = 海面完整，1 = 海面全透明（只剩跟著船的白沫）
 uniform float uFront;       // 1 = 船前白沫圖層：只畫水線邊的白沫，輸出帶透明度，蓋在船的前面       // 0 到 1，落水瞬間尾流變寬變濃
 out vec4 outColor;
@@ -126,15 +128,22 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   float widen = 1.0 + 0.1 * uBurst;
   // 船中以後再更貼近船身；船首一帶船舷寬度接近 0，中心不能往內縮成負的，否則船鼻艏上方的白沫會出現破洞
   float bandCenter = max(halfBeam - 0.009 - 0.005 * smoothstep(0.25, 0.7, behind), 0.006);
-  // 船艏附近的白線比船側寬將近一倍（才包得住船首下方的球鼻艏），往船尾漸漸收回船側的寬度
-  float bowWider = 1.0 + 0.9 * (1.0 - smoothstep(0.0, 0.35, behind));
+  // 船艏附近的白線比船側寬 1/3，往船尾漸漸收回船側的寬度
+  float bowWider = 1.0 + 0.3333 * (1.0 - smoothstep(0.0, 0.35, behind));
   float bandWidth = (0.012 + 0.009 * behind) * widen * bowWider;
+  // 效能：離浪花帶很遠的像素，白沫、光暈、軌跡、亂流都已經小到看不見，不必再算那幾組雜訊（每個像素最花時間的部分）
+  // 船尾之後（0.8 以後）才有亂流與軌跡，範圍要放寬到軌跡的寬度
+  float reach = bandCenter + 10.0 * bandWidth;
+  if (distanceBehind > 0.8) reach = max(reach, 3.2 * (halfBeam * 1.2 + 0.07 * max(distanceBehind - 1.0, 0.0)));
+  if (fromCenter > reach) return color;
+  // 船前白沫圖層只留近側（靠相機那一舷）水線邊的一圈，遠側與其他位置的結果一定是全透明，直接跳過
+  if (uFront > 0.5 && lateral * sign(edgeLateral(behind)) <= 0.0) return color;
   // 白沫帶的邊緣用雜訊撕開，輪廓才不會是一條乾淨的曲線
   float bandTear = foamLoop(distanceBehind, lateral, vec2(26.0, 80.0), time, foamFlow) - 0.5;
   float offset = (fromCenter - bandCenter) / bandWidth + bandTear * 0.9;
   float band = exp(-offset * offset);
   // 船體極大、從遠處看，像浮標一樣只在水線邊有一圈白沫，船尾之後迅速消失，不拖長長的尾巴
-  float fade = smoothstep(-0.06, 0.02, distanceBehind) * exp(-max(behind - 0.1, 0.0) * 0.5) * (1.0 - smoothstep(1.1, 1.3, behind));
+  float fade = smoothstep(-0.015, 0.025, distanceBehind) * exp(-max(behind - 0.1, 0.0) * 0.5) * (1.0 - smoothstep(1.1, 1.3, behind));
 
   // 蕾絲狀：高頻雜訊沿水流往船尾移動，帶的中心泡沫密、邊緣只剩破碎的亮點
   // 船體極大：泡沫的紋理要粗、要大塊，跟著水緩緩漂，不要細碎快速的游艇式泡沫
@@ -150,6 +159,12 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   float bowSolid = 1.0 - smoothstep(0.0, 0.3, behind);
   float density = band * fade + hug * 1.3 + 0.55 * bowSolid * band * fade;   // 要乘 fade，否則船首前方的水面也會長出白沫條紋
   float foam = smoothstep(0.48, 0.74, lace + (density - 0.75) * 0.8);
+  // 水線細邊：沿整條船舷（船首到船尾）貼著船底邊緣，固定約 2 個 CSS 像素寬的淡色浪，不隨距離變寬、不斷開
+  float rimPixel = gLateralPerPixel * (uGridPitch / 48.0);
+  float rimOffset = (fromCenter - bandCenter) / max(rimPixel, 0.00001) + RIM_SHIFT;
+  float rimAlong = smoothstep(-0.02, 0.02, distanceBehind) * (1.0 - smoothstep(1.0, 1.1, behind));
+  float rim = (1.0 - smoothstep(3.0, 4.0, abs(rimOffset + bandTear * 2.0))) * rimAlong * (0.15 + 0.85 * smoothstep(0.35, 0.65, lace));
+  foam = max(foam, rim * 0.5);
 
   // 青綠色光暈：白沫周圍較寬的充氣海水
   float halo = exp(-pow((fromCenter - bandCenter) / (bandWidth * 3.2), 2.0)) * fade * (0.45 + 0.9 * lace);
@@ -209,6 +224,7 @@ void main() {
   float distanceToWater = 1.0 / facing;
   vec3 hit = ray * distanceToWater;
   vec2 ground = vec2(dot(hit, uAxis), dot(hit, uCross));
+  gLateralPerPixel = length(vec2(dFdx(ground.y), dFdy(ground.y))) / uWakeLength;
 
   // 畫面中心一個像素在水面上的長度，使中心的波紋大小等於 uWaveScale 個像素
   float centerDistance = 1.0 / (uFocal * uNormal.z);
