@@ -24,13 +24,6 @@ let lastLiveTime = -Infinity;
 let sparkleCells = null;   // 固定的閃爍點（格子編號）；尺寸改變後作廢，下次取樣前重新挑
 const sparkleSteps = 8;   // 挑閃爍點時要疊幾個時間點的浪花
 const sparkleTickSeconds = 0.25;   // 閃爍點的字元每隔幾秒換一次
-// 開發用：網址加 ?fps 會顯示效能量測（ship-demo-fps.js），量完可以整段刪掉
-let fpsMeter;
-if (location.search.includes('fps')) {
-  import('./ship-demo-fps.js').then(({ createFpsMeter }) => {
-    fpsMeter = createFpsMeter(() => `分鏡進度 ${progress.toFixed(2)}／目標 ${target}　${isStill() ? '靜態模式' : '動畫模式'}`);
-  });
-}
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 // 手機版（窄螢幕＋觸控）：為了效能只放靜態畫面，船、浪花、海面都不持續動，也不做即時 ASCII，
 // 只有滾動換分鏡的那一段滑入動畫會播。桌機與平板仍是完整動畫
@@ -316,7 +309,6 @@ function animate(time) {
   previousTime = playing ? time : undefined;
   scene.style.setProperty('--hint-opacity', progress === target ? '1' : '0');
   drawFrame(progress);
-  if (fpsMeter) fpsMeter(time);
   if (playing) requestFrame();
 }
 
