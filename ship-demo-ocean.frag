@@ -129,11 +129,11 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
 
   // 青綠色光暈：白沫周圍較寬的充氣海水
   float halo = exp(-pow((fromCenter - bandCenter) / (bandWidth * 3.2), 2.0)) * fade * (0.45 + 0.9 * lace);
-  color = mix(color, vec3(0.08, 0.50, 0.46), clamp(halo * 0.6, 0.0, 1.0) * uWakeOpacity * (1.0 - uFront));
+  color = mix(color, vec3(0.08, 0.50, 0.46), clamp(halo * 0.6, 0.0, 1.0) * uWakeOpacity * (1.0 - uFront) * (1.0 - uSeaFade));
 
   // 兩帶之間（船尾之後）：偏暗的亂流，只有稀疏的細泡沫
   float wash = 0.4 * smoothstep(0.8, 1.05, distanceBehind) * (1.0 - smoothstep(1.05, 1.3, distanceBehind)) * (1.0 - smoothstep(halfBeam * 0.7, halfBeam * 1.5, fromCenter)) * exp(-max(distanceBehind - 1.0, 0.0) * 1.3);
-  color *= 1.0 - 0.3 * wash * uWakeOpacity * (1.0 - uFront);
+  color *= 1.0 - 0.3 * wash * uWakeOpacity * (1.0 - uFront) * (1.0 - uSeaFade);
   float streaks = foamNoise(vec2((distanceBehind - time * foamFlow) * 22.0, lateral * 68.0));
   foam = max(foam, wash * smoothstep(0.62, 0.8, streaks) * 0.7);
 
@@ -153,8 +153,8 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   float frontMask = exp(-pow((fromCenter - bandCenter) / 0.034, 2.0)) * nearSide;   // 中心與白沫帶一致，避免銜接處出現破洞
   foam = mix(foam, clamp(foam * 1.15, 0.0, 1.0) * frontMask, uFront);
   vec3 foamColor = mix(vec3(0.45, 0.80, 0.77), vec3(0.88, 0.97, 0.96), thickness * 0.8) * (0.9 + 0.1 * lace);
-  // 海面淡成紙色後，白沫要帶一點青色才看得見
-  foamColor = mix(foamColor, vec3(0.50, 0.76, 0.75), uSeaFade * 0.6);
+  // 海面淡成透明（紙色）後，白沫底下的青綠也跟著變成背景的純白
+  foamColor = mix(foamColor, vec3(0.980, 0.984, 0.988), uSeaFade);
   color = mix(color, foamColor, clamp(foam, 0.0, 1.0) * uWakeOpacity * foamMaxAlpha);
 
   // 船尾之後的行駛軌跡：很淡、很長，沿航向慢慢變寬變透明，只有稀疏的細碎泡沫與一點淡青色
@@ -165,7 +165,7 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   float trailAcross = exp(-pow(lateral / trailWidth, 2.0));
   float trailAlong = smoothstep(0.9, 1.15, distanceBehind) * (1.0 - smoothstep(1.0, trailEnd, distanceBehind));
   float trailNoise = foamNoise(vec2((distanceBehind - time * foamFlow) * 12.0, lateral * 38.0));
-  float trail = trailAcross * trailAlong * (1.0 - uFront);
+  float trail = trailAcross * trailAlong * (1.0 - uFront) * (1.0 - uSeaFade);   // 海面透明後，船尾軌跡的海色也要一起退掉
   color = mix(color, vec3(0.10, 0.52, 0.48), trail * 0.4 * uWakeOpacity);
   color = mix(color, vec3(0.80, 0.95, 0.94), trail * smoothstep(0.5, 0.8, trailNoise) * 0.5 * uWakeOpacity);
 

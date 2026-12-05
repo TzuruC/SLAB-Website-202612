@@ -111,7 +111,7 @@ function drawFrame(progress) {
   const hasLayout = Boolean(layout);
   const shipWidth = hasLayout ? layout.width : 0;
   const shipHeight = hasLayout ? layout.height : 0;
-  const settle = reducedMotion.matches ? 0 : 1 - smooth(seaOut / 0.4);
+  const settle = reducedMotion.matches ? 0 : 1 - smooth(shipOut / 0.4);
   const amplitude = Math.min(1, shipWidth / 570);
   const plungeDepth = plungeStarts.reduce((sum, start) => sum + plunge(phase, start), 0);
   // 下沉時船體往右下稍微偏一點，浮起來時再回到原位
@@ -215,14 +215,14 @@ function animate(time) {
       progress = target;
     } else {
       const step = elapsed / transitionMs;
-      if (progress < 1 || target === 0) {
+      if (progress < 2 || target < 2) {   // 彩色船還在就持續動（海面變透明後浪花與船的動畫照舊）
         phase = (phase + elapsed / 1000) % cycleSeconds;
         seaTime += elapsed / 1000;
       }
       progress = target > progress ? Math.min(target, progress + step) : Math.max(target, progress - step);
     }
   }
-  const playing = picture && !reducedMotion.matches && (progress < 1 || target === 0 || progress !== target);
+  const playing = picture && !reducedMotion.matches && (progress < 2 || target < 2 || progress !== target);
   previousTime = playing ? time : undefined;
   scene.style.setProperty('--hint-opacity', progress === target ? '1' : '0');
   drawFrame(progress);
