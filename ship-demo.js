@@ -103,7 +103,7 @@ function waterlineClip(left, top, shipWidth, shipHeight, driftX, driftY, depth) 
 
 function drawFrame(progress) {
   if (!water) return;
-  // progress 0 到 2：0→1 海面變全透明（浪花留著、跟著船）；1→2 彩色船連同浪花一起 fadeOutUp，ASCII 船在原位浮現
+  // progress 0 到 2：0→1 海面變全透明（浪花留著、跟著船）；1→2 ASCII 畫面從下緣往上滑入（slideInUp），蓋住彩色船與浪花
   const seaOut = smooth(progress);
   const shipOut = smooth(progress - 1);
 
@@ -121,16 +121,17 @@ function drawFrame(progress) {
   const sway = Math.sin(phaseTurn) + 0.35 * Math.sin(2 * phaseTurn + 1.1);
   const shiftX = amplitude * settle * (3 * (swell(phase, 1.3, 5.6) + swell(phase, 11.3, 5.8) + plungeDepth) + 7 * sway);
   const shiftY = amplitude * settle * (3 * plungeDepth + 1.2 * sway);
-  const wakeOpacity = 1 - shipOut;
-  const shipLift = shipOut * shipHeight * 0.2;   // 第二步：船與浪花一起往上飄
+  const wakeOpacity = 1;
+  // 第二步像 slideInUp：ASCII 畫面從下緣往上滑入，蓋住彩色船與浪花（分界線以下是 ASCII）
+  const wipeY = height * (1 - shipOut);
   // 浪花濃度 = 延遲一小段時間之後的下沉深度（只取壓進水的部分，抬起時不產生浪花）
   const burst = reducedMotion.matches ? 0
     : clamp(plungeStarts.reduce((sum, start) => sum + plunge(phase - foamLagSeconds, start), 0));
 
   const oceanReady = ocean && !ocean.isLost();   // WebGL 掉了就退回 2D 海面
-  // 第一步海面在著色器裡淡成紙色（浪花不受影響）；第二步整個圖層（浪花）跟著船淡出
+  // 第一步白色背景在著色器裡從下往上蓋住海面（浪花留著）；第二步分界線以下的浪花圖層也被 ASCII 蓋掉
   for (const canvas of [oceanCanvas, frontCanvas]) {
-    canvas.style.opacity = String(1 - shipOut);
+    canvas.style.clipPath = `inset(0 0 ${height - wipeY}px 0)`;
   }
   if (oceanReady) {
     context.clearRect(0, 0, width, height);
@@ -139,7 +140,7 @@ function drawFrame(progress) {
       const edgePoints = hasLayout
         ? Array.from({ length: 9 }, (_, index) => {
           const [pointX, pointY] = wakePoint(index / 8, false, 0, shiftX / shipWidth, shiftY / shipHeight);
-          return [layout.left + pointX * shipWidth, layout.top + pointY * shipHeight - shipLift];
+          return [layout.left + pointX * shipWidth, layout.top + pointY * shipHeight];
         })
         : null;
       const wake = hasLayout ? { edgePoints, opacity: wakeOpacity, burst } : null;
@@ -159,26 +160,27 @@ function drawFrame(progress) {
 
   const { left, top } = layout;
 
-  // 彩色船：第二步像 fadeOutUp，變透明並往上飄走（連同水線裁切與白沫）
-  const drawShip = () => {
+  // 彩色船只畫在分界線以上；ASCII 船固定在原位，只畫在分界線以下
+  if (shipOut < 1) {
     context.save();
-    context.globalAlpha = 1 - shipOut;
-    // 海面退場時浪花淡出，水線裁切也跟著收掉，避免露出生硬的切邊
-    context.clip(waterlineClip(left, top, shipWidth, shipHeight, shiftX, shiftY - shipLift, wakeOpacity));
-    context.drawImage(picture, left + shiftX, top + shiftY - shipLift, shipWidth, shipHeight);
+    context.beginPath();
+    context.rect(0, 0, width, wipeY);
+    context.clip();
+    context.clip(waterlineClip(left, top, shipWidth, shipHeight, shiftX, shiftY, wakeOpacity));
+    context.drawImage(picture, left + shiftX, top + shiftY, shipWidth, shipHeight);
     context.restore();
-  };
-  // ASCII 船固定在原位，彩色船飄走時慢慢浮現
+  }
   if (shipOut > 0) {
     context.save();
-    context.globalAlpha = shipOut;
+    context.beginPath();
+    context.rect(0, wipeY, width, height - wipeY);
+    context.clip();
     context.drawImage(asciiLayer, left, top, shipWidth, shipHeight);
     context.restore();
   }
-  if (shipOut < 1) drawShip();
   // 浪花畫在船的前面，蓋住被水線切掉的船底邊緣
   // WebGL 尾流已經畫在海面層；只有退回 2D 海面時才用舊的 2D 浪花
-  if (!oceanReady && wakeOpacity > 0) water.drawWake(context, layout, phase, cycleSeconds, shiftX, shiftY - shipLift, wakeOpacity, burst);
+  if (!oceanReady && wakeOpacity > 0) water.drawWake(context, layout, phase, cycleSeconds, shiftX, shiftY, wakeOpacity, burst);
 }
 
 function resizeStage() {

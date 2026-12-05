@@ -341,3 +341,12 @@
 - ship-demo-ocean.frag：海面變透明時青綠光暈跟著減弱；白沫在白底上改冷灰藍、加大紋理深淺
 - ship-demo-ocean.frag：第一格結束時白沫與光暈都變成背景純白（不再偏青／灰藍）
 - ship-demo-ocean.frag：船尾後方的青綠軌跡與暗色亂流也隨海面透明一起退掉
+
+## 2026-12-05 第一格海面改為 fadeOutUp
+- ship-demo-ocean.frag：海面取樣位置隨 uSeaFade 往上位移（最多 0.45 個船高），邊淡出邊往上飄；白沫仍用原座標，留在船邊
+
+## 2026-12-05 第一格改為白色背景 slideInUp 遮罩
+- ship-demo-ocean.frag：取消海面位移；白色背景從畫面下緣往上滑入蓋住海面（海面不動），白沫、光暈、船尾軌跡在被蓋住處轉為純白（gCover）
+
+## 2026-12-05 第二格改為 ASCII slideInUp 遮罩
+- ship-demo.js：取消彩色船淡出與上飄；ASCII 從畫面下緣往上滑入，分界線以下是 ASCII（船與浪花圖層以 clip-path 同步裁切）
