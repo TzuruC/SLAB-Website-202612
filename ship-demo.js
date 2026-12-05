@@ -1,4 +1,4 @@
-import { loadImage, loadAsciiGrid, fitLayout, drawAscii } from './ship-demo-ascii.js';
+import { loadImage, loadAsciiGrid, fitLayout, drawAscii, glyphForLight, hashCell, sparkleGlyphs, pickSparkleCells } from './ship-demo-ascii.js';
 import { createWater } from './ship-demo-water.js';
 import { cycleSeconds, clamp, smooth, waterlineClip, shipMotion, wakeEdgePoints } from './ship-demo-motion.js';
 import { createOcean } from './ship-demo-ocean.js';
@@ -21,6 +21,8 @@ const liveIntervalMs = 50;   // 約 20 fps，字元重畫很吃效能，不必�
 let asciiFit;
 let asciiIsLive = false;
 let lastLiveTime = -Infinity;
+let sparkleCells = null;   // 固定的閃爍點（格子編號）；尺寸改變後作廢，下次取樣前重新挑
+const sparkleTickSeconds = 0.25;   // 閃爍點的字元每隔幾秒換一次
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const shipUrl = import.meta.env.BASE_URL + encodeURI('assets/hero/藍紅船身彩色貨櫃船-2R.png');
 const asciiUrl = import.meta.env.BASE_URL + encodeURI('assets/hero/藍紅船身彩色貨櫃船-2R-ascii.txt');
@@ -130,7 +132,27 @@ function drawStaticAscii() {
  * @param {number} shiftY 船身上下位移
  */
 function renderLiveAscii(wake, shiftX, shiftY) {
-  // 取樣小圖的長寬比與字格相同（字格是 9:16 的長方形），和船圖的長寬比不同，橫向與縱向要分開算縮放
+  if (!sparkleCells) sparkleCells = findSparkleCells();
+  composeLiveSource(seaTime, wake, shiftX, shiftY, true);
+  const light = readLiveLight();
+  // 逐格換成字元；固定的閃爍點只出現在空白的海面格，字元每隔一小段時間換一個
+  const tick = Math.floor(seaTime / sparkleTickSeconds);
+  const glyphs = Array.from(light, value => glyphForLight(value));
+  for (const cell of sparkleCells) {
+    if (glyphs[cell] === ' ' && light[cell] > 0.93) glyphs[cell] = sparkleGlyphs[Math.floor(hashCell(cell, tick + 1000) * sparkleGlyphs.length)];
+  }
+  const lines = [];
+  for (let row = 0; row < liveSmall.height; row++) lines.push(glyphs.slice(row * liveSmall.width, (row + 1) * liveSmall.width).join(''));
+  asciiContext.clearRect(0, 0, asciiLayer.width, asciiLayer.height);
+  drawAscii(asciiContext, { columns: liveSmall.width, rows: liveSmall.height, lines }, asciiFit);
+  asciiIsLive = true;
+}
+
+/**
+ * 把「海面層（灰白沫）→ 彩色船 → 船前白沫層」疊在取樣小圖上；withShip = false 時只疊浪花
+ * 取樣小圖的長寬比與字格相同（9:16），和船圖不同，橫向與縱向要分開算縮放
+ */
+function composeLiveSource(time, wake, shiftX, shiftY, withShip) {
   const scaleX = liveSource.width / layout.width;
   const scaleY = liveSource.height / layout.height;
   liveSourceContext.setTransform(1, 0, 0, 1, 0, 0);
@@ -141,16 +163,20 @@ function renderLiveAscii(wake, shiftX, shiftY) {
     liveSourceContext.drawImage(canvas, layout.left * ratio, layout.top * ratio, layout.width * ratio, layout.height * ratio,
       0, 0, liveSource.width, liveSource.height);
   };
-  ocean.draw(seaTime, layout, wake, 1, 1);
+  ocean.draw(time, layout, wake, 1, 1);
   copyLayer(oceanCanvas);
-  liveSourceContext.save();
-  liveSourceContext.setTransform(scaleX, 0, 0, scaleY, -layout.left * scaleX, -layout.top * scaleY);
-  liveSourceContext.clip(waterlineClip(layout.left, layout.top, layout.width, layout.height, shiftX, shiftY, 1));
-  liveSourceContext.drawImage(picture, layout.left + shiftX, layout.top + shiftY, layout.width, layout.height);
-  liveSourceContext.restore();
-  frontFoam.draw(seaTime, layout, wake, 1, 1);
+  if (withShip) {
+    liveSourceContext.save();
+    liveSourceContext.setTransform(scaleX, 0, 0, scaleY, -layout.left * scaleX, -layout.top * scaleY);
+    liveSourceContext.clip(waterlineClip(layout.left, layout.top, layout.width, layout.height, shiftX, shiftY, 1));
+    liveSourceContext.drawImage(picture, layout.left + shiftX, layout.top + shiftY, layout.width, layout.height);
+    liveSourceContext.restore();
+  }
+  frontFoam.draw(time, layout, wake, 1, 1);
   copyLayer(frontCanvas);
+}
 
+function readLiveLight() {
   liveSmallContext.imageSmoothingQuality = 'high';
   liveSmallContext.drawImage(liveSource, 0, 0, liveSmall.width, liveSmall.height);
   const pixels = liveSmallContext.getImageData(0, 0, liveSmall.width, liveSmall.height).data;
@@ -159,9 +185,40 @@ function renderLiveAscii(wake, shiftX, shiftY) {
     const offset = cell * 4;
     light[cell] = (pixels[offset] * 0.2126 + pixels[offset + 1] * 0.7152 + pixels[offset + 2] * 0.0722) / 255;
   }
-  asciiContext.clearRect(0, 0, asciiLayer.width, asciiLayer.height);
-  drawAscii(asciiContext, { columns: liveSmall.width, rows: liveSmall.height, light }, asciiFit);
-  asciiIsLive = true;
+  return light;
+}
+
+/**
+ * 挑出固定的閃爍點：把一個循環裡幾個時間點的浪花疊起來，取浪花出現過的位置，
+ * 再避開船身（船不位移時所佔的字格），只在海面上挑
+ * @returns {number[]} 格子編號
+ */
+function findSparkleCells() {
+  const cellCount = liveSmall.width * liveSmall.height;
+  const foamEver = new Float32Array(cellCount).fill(1);
+  for (let step = 0; step < 8; step++) {
+    const time = step * cycleSeconds / 8;
+    const wake = { edgePoints: wakeEdgePoints(layout, 0, 0), opacity: 1, burst: shipMotion(time, layout.width, false).burst };
+    composeLiveSource(time, wake, 0, 0, false);
+    const light = readLiveLight();
+    for (let cell = 0; cell < cellCount; cell++) foamEver[cell] = Math.min(foamEver[cell], light[cell]);
+  }
+  // 船身剪影：沒有位移的彩色船縮成字格，有任何一點覆蓋就算船身
+  const scaleX = liveSource.width / layout.width;
+  const scaleY = liveSource.height / layout.height;
+  liveSourceContext.setTransform(1, 0, 0, 1, 0, 0);
+  liveSourceContext.clearRect(0, 0, liveSource.width, liveSource.height);
+  liveSourceContext.setTransform(scaleX, 0, 0, scaleY, -layout.left * scaleX, -layout.top * scaleY);
+  liveSourceContext.save();
+  liveSourceContext.clip(waterlineClip(layout.left, layout.top, layout.width, layout.height, 0, 0, 1));
+  liveSourceContext.drawImage(picture, layout.left, layout.top, layout.width, layout.height);
+  liveSourceContext.restore();
+  liveSmallContext.clearRect(0, 0, liveSmall.width, liveSmall.height);
+  liveSmallContext.drawImage(liveSource, 0, 0, liveSmall.width, liveSmall.height);
+  const alpha = liveSmallContext.getImageData(0, 0, liveSmall.width, liveSmall.height).data;
+  const onHull = new Uint8Array(cellCount);
+  for (let cell = 0; cell < cellCount; cell++) onHull[cell] = alpha[cell * 4 + 3] > 8 ? 1 : 0;
+  return pickSparkleCells(foamEver, onHull, liveSmall.width, liveSmall.height);
 }
 
 function resizeStage() {
@@ -185,6 +242,7 @@ function resizeStage() {
     asciiLayer.height = Math.max(1, Math.round(shipHeight * pixelRatio));
     asciiContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     asciiFit = { ...fit, left: 0, top: 0 };
+    sparkleCells = null;
     drawStaticAscii();
     liveSource.width = grid.columns * 4;
     liveSource.height = grid.rows * 4;

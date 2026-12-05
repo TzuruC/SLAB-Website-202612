@@ -92,3 +92,52 @@ export function drawAscii(context, grid, layout) {
   }
   context.restore();
 }
+
+// ---- 海浪邊的固定閃爍點 ----
+// 浪花周圍的空白海面有幾個「固定位置」的點，位置不變，只有字元會隨時間換，像海面上零星的反光
+export const sparkleGlyphs = ['.', '.', ':', '*', '+'];   // 只用字元表裡的字
+export const sparkleReach = 6;       // 離浪花最遠幾格以內會有閃爍點
+export const sparkleChance = 0.07;   // 緊貼浪花處的格子成為閃爍點的機率，離越遠越低
+
+/**
+ * 固定種子的雜訊：同樣的格子與時間一定得到同樣的值
+ * @param {number} cell 格子編號
+ * @param {number} tick 時間格（字元每換一次加 1）
+ * @returns {number} 0 到 1 之間的數字
+ */
+export function hashCell(cell, tick) {
+  let value = (cell * 374761393 + tick * 668265263) | 0;
+  value = (value ^ (value >>> 13)) * 1274126177 | 0;
+  return ((value ^ (value >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * 挑出固定的閃爍點：浪花「曾經出現過」的位置附近，避開船身
+ * @param {Float32Array} foamEver 每格曾經出現過的最暗亮度（越小代表越常有浪花）
+ * @param {Uint8Array} onHull 1 = 這格被船身蓋到
+ * @param {number} columns 欄數
+ * @param {number} rows 列數
+ * @returns {number[]} 閃爍點的格子編號
+ */
+export function pickSparkleCells(foamEver, onHull, columns, rows) {
+  const cells = [];
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const cell = row * columns + column;
+      if (onHull[cell]) continue;
+      let nearest = sparkleReach + 1;
+      for (let rowOffset = -sparkleReach; rowOffset <= sparkleReach; rowOffset++) {
+        const otherRow = row + rowOffset;
+        if (otherRow < 0 || otherRow >= rows) continue;
+        for (let columnOffset = -sparkleReach; columnOffset <= sparkleReach; columnOffset++) {
+          const otherColumn = column + columnOffset;
+          if (otherColumn < 0 || otherColumn >= columns) continue;
+          const distance = Math.max(Math.abs(rowOffset), Math.abs(columnOffset));
+          if (distance < nearest && foamEver[otherRow * columns + otherColumn] < 0.9) nearest = distance;
+        }
+      }
+      if (nearest <= sparkleReach && hashCell(cell, 0) < sparkleChance * Math.exp(-nearest / 2.5)) cells.push(cell);
+    }
+  }
+  return cells;
+}

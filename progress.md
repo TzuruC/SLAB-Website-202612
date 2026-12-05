@@ -394,3 +394,8 @@
 - ship-demo-frames.js（新增）：parseFrames()，純函式，Node 也能執行
 - ship-demo-pack-frames.mjs（新增，開發用）：把錄製 JSON 編成影格檔，用法 node ship-demo-pack-frames.mjs <json> <輸出>
 - 驗證：以 Node 還原 80 張，與錄製結果逐張比對，不一致 0 張
+
+## 2026-12-05 即時 ASCII 加上浪邊固定閃爍點
+- ship-demo-ascii.js：新增 hashCell()、pickSparkleCells() 與 sparkleGlyphs／sparkleReach／sparkleChance
+- ship-demo.js：renderLiveAscii() 拆成 composeLiveSource()、readLiveLight()；新增 findSparkleCells()（疊 8 個時間點的浪花找出浪花出現過的位置，避開不位移的船身剪影，挑出固定的閃爍點，尺寸改變後重挑）；閃爍點位置固定，字元每 0.25 秒換一個，只放在空白的海面格（亮度 > 0.93），不放在船身
+- 驗證：p=2 截圖，閃爍點零星出現在浪花右側與下方，船身上沒有
