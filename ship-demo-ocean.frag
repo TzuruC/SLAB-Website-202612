@@ -103,7 +103,8 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   float fade = smoothstep(-0.03, 0.05, distanceBehind) * exp(-max(behind - 0.1, 0.0) * 0.5) * (1.0 - smoothstep(1.1, 1.3, behind));
 
   // 蕾絲狀：高頻雜訊沿水流往船尾移動，帶的中心泡沫密、邊緣只剩破碎的亮點
-  vec2 foamPoint = vec2((distanceBehind - time * foamFlow) * 34.0, lateral * 110.0);
+  // 船體極大：泡沫的紋理要粗、要大塊，跟著水緩緩漂，不要細碎快速的游艇式泡沫
+  vec2 foamPoint = vec2((distanceBehind - time * foamFlow) * 18.0, lateral * 58.0);
   float lace = foamNoise(foamPoint);
   // 落水時，緊貼船舷的一圈窄帶變濃，不往外擴散
   float hugOffset = (fromCenter - (halfBeam - 0.002)) / 0.013;
@@ -122,7 +123,7 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   // 兩帶之間（船尾之後）：偏暗的亂流，只有稀疏的細泡沫
   float wash = 0.4 * smoothstep(0.8, 1.05, distanceBehind) * (1.0 - smoothstep(1.05, 1.3, distanceBehind)) * (1.0 - smoothstep(halfBeam * 0.7, halfBeam * 1.5, fromCenter)) * exp(-max(distanceBehind - 1.0, 0.0) * 1.3);
   color *= 1.0 - 0.3 * wash * uWakeOpacity * (1.0 - uFront);
-  float streaks = foamNoise(vec2((distanceBehind - time * foamFlow * 1.4) * 40.0, lateral * 130.0));
+  float streaks = foamNoise(vec2((distanceBehind - time * foamFlow) * 22.0, lateral * 68.0));
   foam = max(foam, wash * smoothstep(0.62, 0.8, streaks) * 0.7);
 
   // 泡沫的色澤：稀薄處偏青綠，濃密處才是純白；再乘上一點雜訊，不要整片一樣亮
@@ -146,7 +147,7 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   float trailWidth = halfBeam * 1.2 + 0.07 * sternDistance;
   float trailAcross = exp(-pow(lateral / trailWidth, 2.0));
   float trailAlong = smoothstep(0.9, 1.15, distanceBehind) * (1.0 - smoothstep(1.0, trailEnd, distanceBehind));
-  float trailNoise = foamNoise(vec2((distanceBehind - time * foamFlow) * 22.0, lateral * 70.0));
+  float trailNoise = foamNoise(vec2((distanceBehind - time * foamFlow) * 12.0, lateral * 38.0));
   float trail = trailAcross * trailAlong * (1.0 - uFront);
   color = mix(color, vec3(0.10, 0.52, 0.48), trail * 0.4 * uWakeOpacity);
   color = mix(color, vec3(0.80, 0.95, 0.94), trail * smoothstep(0.5, 0.8, trailNoise) * 0.5 * uWakeOpacity);

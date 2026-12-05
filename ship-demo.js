@@ -22,8 +22,9 @@ const plungeStarts = [1.0, 11.0];
 const liftSeconds = 1.8;
 const fallSeconds = 1.8;
 const recoverSeconds = 4.0;
-const splashSeconds = 3.2;
-const impactOffset = liftSeconds + fallSeconds * 0.7;   // 下沉速度最快、船首切進水面的時刻
+// 船體極大，激起的浪花不是瞬間噴出，而是從開始下沉就慢慢堆起來，到船身壓進水裡之後才到最濃，再很慢地退去
+const foamRiseSeconds = 3.2;     // 從開始下沉到浪花最濃
+const foamFadeSeconds = 5.0;     // 從最濃退到消失
 
 let picture;
 let grid;
@@ -112,11 +113,16 @@ function drawFrame(progress) {
   const shiftX = 3 * amplitude * settle * (swell(phase, 1.3, 5.6) + swell(phase, 11.3, 5.8) + 0.5 * plungeDepth);
   const shiftY = 2 * amplitude * settle * plungeDepth;
   const wakeOpacity = 1 - smooth(progress / 0.64);
-  const sinceImpact = plungeStarts
-    .map(start => phase - (start + impactOffset))
-    .find(age => age >= 0 && age < splashSeconds);
-  const hasSplash = sinceImpact !== undefined && !reducedMotion.matches;
-  const burst = hasSplash ? (1 - sinceImpact / splashSeconds) ** 2 : 0;
+  // 浪花濃度：從「開始下沉」那一刻起慢慢堆高（緩入緩出），到最濃後再慢慢退去
+  const foamAge = plungeStarts
+    .map(start => phase - (start + liftSeconds))
+    .find(age => age >= 0 && age < foamRiseSeconds + foamFadeSeconds);
+  let burst = 0;
+  if (foamAge !== undefined && !reducedMotion.matches) {
+    burst = foamAge < foamRiseSeconds
+      ? easeInOut(foamAge / foamRiseSeconds)
+      : (1 - (foamAge - foamRiseSeconds) / foamFadeSeconds) ** 2;
+  }
 
   if (ocean) {
     context.clearRect(0, 0, width, height);
