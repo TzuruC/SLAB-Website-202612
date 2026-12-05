@@ -53,7 +53,6 @@ header.SLABSiteHeader { background: var(--surface-white); }
   position: relative;
   color: white;
   max-width: 35em;
-  opacity: var(--copy, 1);
   text-shadow: 0 1px 8px #082735;
   animation: none;
 }
@@ -68,42 +67,77 @@ header.SLABSiteHeader { background: var(--surface-white); }
 }
 
 .SLABFleet_Home { isolation: isolate; background: #fafbfc; }
-// 開場區要捲 300svh 才播完：場景 1 標題 → 場景 2（白色格線）標題退場、船隊戰情室 → 場景 3（ASCII）船隊戰情室退場、警報數據分析
-.SLABVoyage { position: relative; height: 400svh; }
+// 開場區：每滾一格換一個場景（home-scenes.js 把目前場景寫在 body 的 data-scene）
+// 場景 3 之後頁面往下捲時，畫面再停約一個螢幕高（sticky），才被「從甲板到貨艙」蓋住
+.SLABVoyage { position: relative; height: 200svh; }
 .SLABOpening.SLABVoyage_Frame { background: transparent; }
-// 場景 2、3 的文字面板：疊在船舶舞台上，靠左；船在右邊（見 storyboard.js 的 shipOffsetX）
-// --panel-opacity、--panel-shift 由 storyboard.js 依捲動寫入
-.SLABVoyage_Panel, .SLABVoyage_Anchor { position: absolute; }
-.SLABVoyage_Anchor { left: 0; top: 140svh; width: 1px; height: 1px; }
+// 場景 0、1 鎖住頁面捲動；scrollbar-gutter 讓鎖住時版面寬度不跳動
+html:has(.SLABFleet_Home) { scrollbar-gutter: stable; overscroll-behavior-y: contain; }
+html.SLABIsSceneLocked { overflow: hidden; }
+// 場景 1、2 的文字面板：疊在船舶舞台上，靠左；船在右邊（見 storyboard.js 的 shipPlacement）
 .SLABVoyage_Panel {
+  position: absolute;
   left: 7vw;
   top: 50%;
   z-index: 1;
   width: min(32em, 40vw);
-  opacity: var(--panel-opacity, 0);
-  transform: translateY(calc(-50% + var(--panel-shift, 0) * 1svh));
+  opacity: 0;
+  transform: translateY(calc(-50% + 6svh));
   pointer-events: none;
 }
-.SLABVoyage_Panel.SLABIsActive { pointer-events: auto; }
 .SLABVoyage_Panel h2 { margin: 18px 0 22px; }
 .SLABVoyage_Panel h3 { margin: 0 0 12px; }
 .SLABVoyage_Panel p { margin: 0; }
+// 場景 0 底部的小提示：滾輪裝置顯示「向下滾動」，觸控裝置顯示「向上滑動」
+.SLABVoyage_Hint {
+  position: absolute;
+  inset: auto 0 28px;
+  z-index: 1;
+  margin: 0;
+  max-width: none;
+  text-align: center;
+  color: white;
+  font: 600 13px/1.5 monospace;
+  letter-spacing: .2em;
+  text-shadow: 0 1px 8px #082735;
+  opacity: 0;
+  pointer-events: none;
+}
+.SLABHint_Touch { display: none; }
+@media (pointer: coarse) {
+  .SLABHint_Wheel { display: none; }
+  .SLABHint_Touch { display: inline; }
+}
 @media (max-width: 700px) {
+  .SLABVoyage_Hint { bottom: 12px; }   // 手機的標題貼著底部，提示收在標題底下的留白裡
   .SLABVoyage_Panel {
     inset: auto 0 0;
     top: auto;
     width: auto;
     padding: 60px 7vw 42px;
     background: linear-gradient(transparent, #fafbfcf2 38%);
-    transform: translateY(calc(var(--panel-shift, 0) * 1svh));
+    transform: translateY(6svh);
   }
 }
 .SLABFleet_Home .SLABCargoIntro {
   background-color: var(--surface-white);
 }
 @media (prefers-reduced-motion: no-preference) {
-  // 標題像 animate.css 的 fadeOutUpBig：一邊淡出一邊往上衝出畫面（--lift 0 到 1 由 storyboard.js 依捲動寫入）
-  .SLABVoyage_Frame .SLABTitle { transform: translateY(calc(-2000px * var(--lift, 0))); }
+  // 標題像 animate.css 的 fadeOutUpBig：離開場景 0 時一邊淡出一邊往上衝出畫面
+  .SLABVoyage_Frame .SLABTitle { transition: opacity 1s ease, transform 1s ease-in; }
+  body:not([data-scene="0"]) .SLABVoyage_Frame .SLABTitle { opacity: 0; transform: translateY(-2000px); pointer-events: none; }
+  .SLABVoyage_Panel, .SLABVoyage_Hint { transition: opacity .7s ease, transform .8s ease; }
+  // 場景 1 顯示船隊戰情室、場景 2 顯示警報數據分析：進場晚 0.5 秒，等白色或 ASCII 滑入一段後再出現
+  body[data-scene="1"] .SLABVoyage_Operations,
+  body[data-scene="2"] .SLABVoyage_Alerts { opacity: 1; transform: translateY(-50%); pointer-events: auto; transition-delay: .5s; }
+  // 船隊戰情室在場景 2 往上淡出
+  body[data-scene="2"] .SLABVoyage_Operations { transform: translateY(calc(-50% - 12svh)); }
+  body[data-scene="0"] .SLABVoyage_Hint { opacity: .85; transition-delay: .6s; }
+  @media (max-width: 700px) {
+    body[data-scene="1"] .SLABVoyage_Operations,
+    body[data-scene="2"] .SLABVoyage_Alerts { transform: translateY(0); }
+    body[data-scene="2"] .SLABVoyage_Operations { transform: translateY(-12svh); }
+  }
 }
 .SLABFleet_Home .SLABFieldwork { position: relative; background-color: var(--surface-white); }
 .SLABFleet_Home .SLABDark, .SLABFleet_Home footer { background-color: rgb(16 47 66 / 86%); }
@@ -113,7 +147,8 @@ header.SLABSiteHeader { background: var(--surface-white); }
   .SLABVoyage_Frame .SLABTitle { background: center / cover url("/assets/hero/fleet-voyage.jpg"); }
   .SLABVoyage_Frame .SLABTitle { min-height: 100svh; margin: 0; padding: 12vh 7vw; align-content: center; }
   .SLABVoyage_Panel { position: static; width: auto; opacity: 1; transform: none; pointer-events: auto; padding: 56px 7vw; background: none; }
-  .SLABVoyage_Anchor { display: none; }
+  .SLABVoyage_Hint { display: none; }
+  .SLABVoyage_Frame .SLABTitle { max-width: none; }
 
 }
 
@@ -135,3 +170,7 @@ header.SLABSiteHeader { background: var(--surface-white); }
 }
 // navigation.js 在首頁用不到的墊高元素：導覽列一直是固定的，不需要補高度
 .SLABFleet_Home header.SLABSiteHeader + div { display: none; }
+// 減少動態時沒有透明導覽列：一律用淺色底，不會變成白底白字
+@media (prefers-reduced-motion: reduce) {
+  .SLABFleet_Home header.SLABSiteHeader { color: #112f43; background: var(--surface-white); border-bottom-color: #bdc9c8; }
+}

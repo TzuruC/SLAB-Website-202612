@@ -461,3 +461,17 @@
 - ship-stage.js：新增 options.onReady（圖片載入完成後呼叫）；storyboard.js 以它在第一幀畫出後移除舞台的 SLABIsLoading；index.html 舞台加上 SLABIsLoading；ship-stage.scss 載入中先鋪深海色底
 - 開發歷程/2026-12-05_14-27_[SLAB官網]_首頁船舶整合驗收記錄.md：build、console、暫停繪製、載入時間已驗證；真實 fps 需在真實 Chrome 量（我的環境只有軟體 GPU），附量測用貼上程式與記錄表
 - plan 檔狀態更新為批次 1 到 4 完成、批次 5 待真機量測
+
+## 2026-12-05 首頁改為滾一格換一個場景
+- 計畫：`開發歷程/plan/2026-12-05_14-37_[SLAB官網]_首頁改為滾一格換一個場景.md`
+- home-scenes.js（新增）：`setupHomeScenes()`，場景 0 海面與標題 → 1 白色格線與船隊戰情室 → 2 ASCII 與警報數據分析；滾輪、方向鍵、空白鍵、觸控滑動各算一格（沿用 380 毫秒 tick 鎖）；場景 0、1 在 html 加 SLABIsSceneLocked 鎖住捲動，到場景 2 等動畫跑完才放開；頁頂往上滾或下滑倒退；頁面被帶到開場區以下（錨點、重新整理還原位置）直接跳到場景 2；「認識我們的工作」與導覽列「工程方法」回頁頂並切到場景 1；減少動態不鎖捲動、直接 ASCII
+- storyboard.js：移除捲動時間軸 updateVoyage()，改呼叫 setupHomeScenes()；導覽列底色邏輯移到 home-scenes.js；?fps 面板改顯示場景與捲動位置
+- corporate.scss：面板與標題改由 body 的 data-scene 驅動 transition（標題 fadeOutUpBig、面板進場晚 0.5 秒、船隊戰情室在場景 2 往上淡出）；開場區高度 400svh → 200svh；場景 0 底部小提示（滾輪裝置「向下滾動」、觸控裝置「向上滑動」）；html 加 scrollbar-gutter；減少動態改為標題全寬、導覽列固定淺色底
+- index.html：移除 SLABVoyage_Anchor，新增 SLABVoyage_Hint
+- 檢測：桌機以滾輪事件、手機以觸控滑動走完 0→1→2→交給頁面→回頁頂倒退，狀態與截圖符合；console 只有原本的 favicon.ico 404；vite build 成功
+
+## 2026-12-05 白底場景的船首球鼻艏
+- 問題：白色格線場景沒有水面，船首的球鼻艏整個露出來，下緣的浪花和紙色一樣白、只是把船體漂白，看起來像船漂在白紙上
+- 使用者要求：球鼻艏不能去掉，只能把浪花加寬（曾試過把水線裁切往上抬、切掉球鼻艏，已還原 ship-demo-motion.js）
+- ship-demo-ocean.frag：船艏附近白沫帶寬度由 1.33 倍加到 1.9 倍（bowWider）；白沫往船首前方多延伸約 0.04 船長（fade 起點 -0.015 → -0.06），包住球鼻艏；白底上的浪花維持白色（和紙色相同），使用者要求第 2 分鏡浪花依舊是白色，曾試過淡青灰色，已還原
+- 檢測：海面場景放大截圖，浪花包住球鼻艏

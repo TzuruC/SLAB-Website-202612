@@ -126,15 +126,15 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   float widen = 1.0 + 0.1 * uBurst;
   // 船中以後再更貼近船身；船首一帶船舷寬度接近 0，中心不能往內縮成負的，否則船鼻艏上方的白沫會出現破洞
   float bandCenter = max(halfBeam - 0.009 - 0.005 * smoothstep(0.25, 0.7, behind), 0.006);
-  // 船艏附近的白線比船側寬 1/3，往船尾漸漸收回船側的寬度
-  float bowWider = 1.0 + 0.3333 * (1.0 - smoothstep(0.0, 0.35, behind));
+  // 船艏附近的白線比船側寬將近一倍（才包得住船首下方的球鼻艏），往船尾漸漸收回船側的寬度
+  float bowWider = 1.0 + 0.9 * (1.0 - smoothstep(0.0, 0.35, behind));
   float bandWidth = (0.012 + 0.009 * behind) * widen * bowWider;
   // 白沫帶的邊緣用雜訊撕開，輪廓才不會是一條乾淨的曲線
   float bandTear = foamLoop(distanceBehind, lateral, vec2(26.0, 80.0), time, foamFlow) - 0.5;
   float offset = (fromCenter - bandCenter) / bandWidth + bandTear * 0.9;
   float band = exp(-offset * offset);
   // 船體極大、從遠處看，像浮標一樣只在水線邊有一圈白沫，船尾之後迅速消失，不拖長長的尾巴
-  float fade = smoothstep(-0.015, 0.025, distanceBehind) * exp(-max(behind - 0.1, 0.0) * 0.5) * (1.0 - smoothstep(1.1, 1.3, behind));
+  float fade = smoothstep(-0.06, 0.02, distanceBehind) * exp(-max(behind - 0.1, 0.0) * 0.5) * (1.0 - smoothstep(1.1, 1.3, behind));
 
   // 蕾絲狀：高頻雜訊沿水流往船尾移動，帶的中心泡沫密、邊緣只剩破碎的亮點
   // 船體極大：泡沫的紋理要粗、要大塊，跟著水緩緩漂，不要細碎快速的游艇式泡沫
