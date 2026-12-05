@@ -431,3 +431,10 @@
 
 ## 2026-12-05 移除 fps 量測工具
 - 刪除 ship-demo-fps.js，並移除 ship-demo.js 中動態載入與呼叫它的程式
+
+## 2026-12-05 收尾與 push 前整理
+- 修正 WebGL 失效時的 2D 退路：白色格線背景改為由下滑入、浪花只畫在 ASCII 滑入線之上，避免分鏡 3 出現彩色浪花；提示文字改為「向下滾一格：白色背景蓋住海面」
+- ship-demo.html：加入 data: favicon，消除 favicon.ico 404
+- 檢測（CDP）：一般、減少動態、WebGL 失效三種情境 console 問題皆 0 項；vite build 成功
+- 移除放棄的預錄影格路線檔案：ship-ascii-frames.txt、ship-demo-frames.js、ship-demo-pack-frames.mjs、ship-demo-record.html、ship-demo-record.js（可從 git 歷史找回）；stash 另存為 patch 後刪除
+- 四份 plan 檔頂端標註狀態（完成／放棄）

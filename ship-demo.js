@@ -90,9 +90,15 @@ function drawFrame(progress) {
     if (frontFoam) frontFoam.draw(seaTime, null, null);   // 清掉船前白沫圖層
     water.drawSea(context, width, height, seaTime);
   }
-  const paper = oceanReady ? 0 : seaOut;   // 2D 退路沒有獨立的海面畫布，用底色蓋掉模擬淡出
-  context.fillStyle = `rgba(250, 251, 252, ${paper})`;
-  context.fillRect(0, 0, width, height);
+  if (!oceanReady && seaOut > 0) {
+    // 2D 退路沒有獨立的海面畫布：像 WebGL 版一樣，白色格線背景從下緣往上滑入蓋住海面
+    const coverTop = height * (1 - seaOut);
+    context.fillStyle = '#fafbfc';
+    context.fillRect(0, coverTop, width, height - coverTop);
+    context.fillStyle = '#e3e8ed';   // 與 ship-demo.scss 的 $grid-line、$grid-pitch 相同
+    for (let lineX = 0; lineX < width; lineX += 48) context.fillRect(lineX, coverTop, 1, height - coverTop);
+    for (let lineY = Math.ceil(coverTop / 48) * 48; lineY < height; lineY += 48) context.fillRect(0, lineY, width, 1);
+  }
   if (!hasLayout) return;
   if (asciiIsLive && (!oceanReady || isStill())) drawStaticAscii();   // 退路：沒有即時取樣時回到定案的靜態 ASCII
 
@@ -119,7 +125,15 @@ function drawFrame(progress) {
   }
   // 浪花畫在船的前面，蓋住被水線切掉的船底邊緣
   // WebGL 尾流已經畫在海面層；只有退回 2D 海面時才用舊的 2D 浪花
-  if (!oceanReady && wakeOpacity > 0) water.drawWake(context, layout, phase, cycleSeconds, shiftX, shiftY, wakeOpacity, burst);
+  if (!oceanReady && shipOut < 1) {
+    // 只畫在彩色船那一側（分界線以上），不能蓋到分界線以下的 ASCII 船
+    context.save();
+    context.beginPath();
+    context.rect(0, 0, width, wipeY);
+    context.clip();
+    water.drawWake(context, layout, phase, cycleSeconds, shiftX, shiftY, wakeOpacity, burst);
+    context.restore();
+  }
 }
 
 function drawStaticAscii() {
@@ -317,13 +331,13 @@ function requestFrame() {
 }
 
 const stepHints = [
-  '向下滾一格：海面淡出',
-  '再滾一格：彩色船淡出，轉為 ASCII（向上滾回上一步）',
+  '向下滾一格：白色背景蓋住海面',
+  '再滾一格：切換為 ASCII（向上滾回上一步）',
   '向上滾一格回到上一步',
 ];
 
 /**
- * 轉場往前或往回一步。每個 scroll tick 只走一步：0 航行 → 1 海面淡出 → 2 彩色船淡出、ASCII 浮現
+ * 轉場往前或往回一步。每個 scroll tick 只走一步：0 航行 → 1 白色背景從下往上蓋住海面 → 2 ASCII 從下往上蓋住彩色船與浪花
  * @param {number} direction 1 往前一步、-1 退回一步
  */
 function stepScene(direction) {
