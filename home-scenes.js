@@ -70,6 +70,12 @@ export function setupHomeScenes({ shipStage, siteHeader, cargoIntro, reducedMoti
   // 一次滾動（滾輪、慣性捲動、按住按鍵）只算一個 tick：走完一步後要先安靜一小段時間，下一次才算新的 tick
   function acceptTick(direction) {
     const now = performance.now();
+    // 往上滾時頁面還在捲（還沒回到頁頂）：這是頁面自己在捲，不換場景；同時把鎖延長，等滾輪或慣性停下來再算新的一格，
+    // 否則頁面剛捲到頂的那一刻，慣性的尾巴會立刻把場景倒退一格
+    if (direction < 0 && window.scrollY > 1) {
+      tickLockedUntil = Math.max(tickLockedUntil, now + 300);
+      return;
+    }
     const locked = now < tickLockedUntil;
     // 接受一個 tick 後，鎖到轉場動畫播完；鎖定期間每次滾動再延長 300 毫秒，慣性捲動或連續滾輪停下來之後才算新的 tick
     tickLockedUntil = Math.max(tickLockedUntil, now + (locked ? 300 : transitionMs));
