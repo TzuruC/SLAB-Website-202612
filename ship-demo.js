@@ -22,9 +22,9 @@ const plungeStarts = [1.0, 11.0];
 const liftSeconds = 1.8;
 const fallSeconds = 1.8;
 const recoverSeconds = 4.0;
-// 船體極大，激起的浪花不是瞬間噴出，而是從開始下沉就慢慢堆起來，到船身壓進水裡之後才到最濃，再很慢地退去
-const foamRiseSeconds = 3.2;     // 從開始下沉到浪花最濃
-const foamFadeSeconds = 5.0;     // 從最濃退到消失
+// 浪花直接由船身下沉的深度推出：船壓進水越深、浪花越濃，浮起來就退去
+// 水被推開要時間，所以浪花比船身晚一點（延遲）才到最濃，也晚一點才退完
+const foamLagSeconds = 1.4;
 
 let picture;
 let grid;
@@ -110,19 +110,16 @@ function drawFrame(progress) {
   const amplitude = Math.min(1, shipWidth / 570);
   const plungeDepth = plungeStarts.reduce((sum, start) => sum + plunge(phase, start), 0);
   // 下沉時船體往右下稍微偏一點，浮起來時再回到原位
-  const shiftX = 3 * amplitude * settle * (swell(phase, 1.3, 5.6) + swell(phase, 11.3, 5.8) + 0.5 * plungeDepth);
-  const shiftY = 2 * amplitude * settle * plungeDepth;
+  // 航行中的側向漂移：被風與水流緩緩推著左右移動，週期 20 秒與 10 秒疊加，起點與終點接得上；
+  // 方向沿橫向透視線（畫面上幾乎水平、略往右下），所以漂移量的一小部分也帶垂直位移
+  const phaseTurn = phase / cycleSeconds * 2 * Math.PI;
+  const sway = Math.sin(phaseTurn) + 0.35 * Math.sin(2 * phaseTurn + 1.1);
+  const shiftX = amplitude * settle * (3 * (swell(phase, 1.3, 5.6) + swell(phase, 11.3, 5.8) + plungeDepth) + 7 * sway);
+  const shiftY = amplitude * settle * (3 * plungeDepth + 1.2 * sway);
   const wakeOpacity = 1 - smooth(progress / 0.64);
-  // 浪花濃度：從「開始下沉」那一刻起慢慢堆高（緩入緩出），到最濃後再慢慢退去
-  const foamAge = plungeStarts
-    .map(start => phase - (start + liftSeconds))
-    .find(age => age >= 0 && age < foamRiseSeconds + foamFadeSeconds);
-  let burst = 0;
-  if (foamAge !== undefined && !reducedMotion.matches) {
-    burst = foamAge < foamRiseSeconds
-      ? easeInOut(foamAge / foamRiseSeconds)
-      : (1 - (foamAge - foamRiseSeconds) / foamFadeSeconds) ** 2;
-  }
+  // 浪花濃度 = 延遲一小段時間之後的下沉深度（只取壓進水的部分，抬起時不產生浪花）
+  const burst = reducedMotion.matches ? 0
+    : clamp(plungeStarts.reduce((sum, start) => sum + plunge(phase - foamLagSeconds, start), 0));
 
   if (ocean) {
     context.clearRect(0, 0, width, height);
