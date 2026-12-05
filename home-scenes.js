@@ -71,7 +71,8 @@ export function setupHomeScenes({ shipStage, siteHeader, cargoIntro, reducedMoti
   function acceptTick(direction) {
     const now = performance.now();
     const locked = now < tickLockedUntil;
-    tickLockedUntil = Math.max(tickLockedUntil, now + (locked ? 140 : 380));
+    // 接受一個 tick 後，鎖到轉場動畫播完；鎖定期間每次滾動再延長 300 毫秒，慣性捲動或連續滾輪停下來之後才算新的 tick
+    tickLockedUntil = Math.max(tickLockedUntil, now + (locked ? 300 : transitionMs));
     if (locked) return;
     stepScene(direction);
   }

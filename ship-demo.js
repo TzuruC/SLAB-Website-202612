@@ -37,7 +37,8 @@ let tickLockedUntil = 0;
 function acceptTick(direction) {
   const now = performance.now();
   const locked = now < tickLockedUntil;
-  tickLockedUntil = Math.max(tickLockedUntil, now + (locked ? 140 : 380));
+  // 接受一個 tick 後，鎖到轉場動畫播完（1200 毫秒）；鎖定期間每次滾動再延長 300 毫秒，慣性捲動或連續滾輪停下來之後才算新的 tick
+  tickLockedUntil = Math.max(tickLockedUntil, now + (locked ? 300 : 1200));
   if (locked) return;
   stepScene(direction);
 }
