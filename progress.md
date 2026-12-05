@@ -316,3 +316,20 @@
 - `ship-demo-ocean.frag`：改成 `0.55 * bowSolid * band * fade`，條紋消失；順手把船首前方、已被否決的拋物線水花弧程式整段移除（`bowAlong`／`archAlpha`／`bowAlpha` 等）。
 
 - `currentSpeed` 1.2 → 1.0（使用者要求降回）。
+
+## 2026-12-05 轉場改為兩個 scroll tick
+
+- 使用者要求：每個項目一個 scroll tick；1) 海面像 animate.css 的 `fadeOutUp`（船體不變）；2) 彩色船連同浪花也 `fadeOutUp` 抽掉。
+- `ship-demo.js`：`progress` 改為 0～2。0→1：海面（WebGL 海面畫布與船前白沫畫布）一邊變透明、一邊往上飄 25%；1→2：彩色船（含水線裁切、白沫）變透明並往上飄 20% 船高，ASCII 船在原位浮現（取代原本的掃描帶與灰階過渡）。每個 tick 一步（`stepScene`），滾輪／慣性捲動／按鍵／觸控共用 `acceptTick` 防連跳；每步 1.2 秒；向上滾退回上一步。2D 退路用底色蓋掉模擬海面淡出。提示文字隨步驟改變。
+- 截圖確認：progress 0.5 時海面變淡且被抽走、船不動；1.5 時彩色船變淡上移、ASCII 在下方浮現。已移除暫時的 `?p=` 除錯參數，`vite build` 成功。
+
+## 2026-12-05 轉場修正：浪花跟著船，第一格只讓海面變透明
+- `ship-demo-ocean.frag`：新增 `uSeaFade`，海面顏色淡成紙色 `#fafbfc`，白沫改帶淡青色以便在白底上可見
+- `ship-demo-ocean.js`：`draw()` 多一個 `seaFade` 參數
+- `ship-demo.js`：`wakeOpacity` 改跟 `shipOut`；畫布淡出與上飄改由第二格驅動；船舷線座標扣掉 `shipLift`，浪花與彩色船一起上飄
+- 已 build 通過；著色器尚未在瀏覽器目測
+
+## 2026-12-05 船尾後方浪花減淡
+- `ship-demo-ocean.frag`：船尾後方（behind 0.82 以後）白沫透明度壓到約 0.5、色澤偏青；`hug` 在船尾後不再吃下沉加濃（那裡的浪花是海水慣性，不是下沉產生）
+- 範圍再往船頭方向擴：減淡從 behind 0.62 開始、0.9 達到全量；hug 在 0.62–0.8 漸退
+- 修正誤解：白沫沿水線一路到船尾端維持原樣，減淡改成只在船尾端（behind 0.97）之後才開始

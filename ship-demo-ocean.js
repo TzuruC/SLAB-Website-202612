@@ -136,6 +136,7 @@ export function createOcean(canvas, front = false) {
     wakeOpacity: gl.getUniformLocation(program, 'uWakeOpacity'),
     burst: gl.getUniformLocation(program, 'uBurst'),
     front: gl.getUniformLocation(program, 'uFront'),
+    seaFade: gl.getUniformLocation(program, 'uSeaFade'),
   };
   const vertexArray = gl.createVertexArray();
   let renderRatio = 1;
@@ -161,13 +162,14 @@ export function createOcean(canvas, front = false) {
      * @param {{left: number, top: number, width: number, height: number}} layout 船圖在畫面上的位置（CSS 像素）；透視以船的中心與船高為基準，海面才會和船貼合
      * @param {{edgePoints: number[][], opacity: number, burst: number}} [wake] 尾流：edgePoints 是近側船舷線在畫面上的 9 個點（CSS 像素，由船首到船尾）
      */
-    draw(seaTime, layout, wake) {
+    draw(seaTime, layout, wake, seaFade = 0) {
       if (lost) return;
       const centerX = layout ? layout.left + layout.width / 2 : canvas.width / renderRatio / 2;
       const centerY = layout ? layout.top + layout.height / 2 : canvas.height / renderRatio / 2;
       const unit = layout ? layout.height : canvas.height / renderRatio * 0.79;
       gl.bindVertexArray(vertexArray);
       gl.uniform1f(uniforms.front, front ? 1 : 0);
+      gl.uniform1f(uniforms.seaFade, seaFade);
       if (front) {
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);

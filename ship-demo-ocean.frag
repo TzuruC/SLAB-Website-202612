@@ -18,6 +18,7 @@ uniform float uWakeLength;  // 船首到船尾的水面長度，尾流的距離�
 uniform vec2 uEdge[9];      // 近側船舷線：每點是（離船首的距離 s、橫向偏移 l），單位都是船長
 uniform float uWakeOpacity; // 尾流濃度，轉場時淡出
 uniform float uBurst;
+uniform float uSeaFade;   // 0 = 海面完整，1 = 海面全透明（只剩跟著船的白沫）
 uniform float uFront;       // 1 = 船前白沫圖層：只畫水線邊的白沫，輸出帶透明度，蓋在船的前面       // 0 到 1，落水瞬間尾流變寬變濃
 out vec4 outColor;
 
@@ -119,7 +120,7 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   // 沿整條船舷都有（船腹到船尾也要），只從船首起漸入、船尾端稍減，不吃上面 fade 的快速衰減
   float hugAlong = smoothstep(-0.03, 0.05, distanceBehind) * (1.0 - 0.4 * smoothstep(0.6, 1.0, behind)) * (1.0 - smoothstep(1.1, 1.25, behind));
   // 下沉激起的額外白沫：船首到船中全量，船中以後只留一半，貼著船身，不往外散；航行中的白沫不受影響，下沉時也不會被減弱
-  float hug = exp(-hugOffset * hugOffset) * hugAlong * uBurst * (1.0 - 0.5 * smoothstep(0.2, 0.3, behind));
+  float hug = exp(-hugOffset * hugOffset) * hugAlong * uBurst * (1.0 - 0.5 * smoothstep(0.2, 0.3, behind)) * (1.0 - smoothstep(0.97, 1.1, behind));   // 船尾之後的白沫不是下沉激起的，是海水慣性帶出來的，不吃下沉加濃
   // 落水時，最白的只有緊貼船舷的那一圈；外側較寬的白沫帶反而降低濃度，不能比它白
   // 船艏一帶白沫要連續不能有破洞：額外加濃，讓蕾絲雜訊的缺口補起來
   float bowSolid = 1.0 - smoothstep(0.0, 0.3, behind);
@@ -142,12 +143,18 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   float farWake = smoothstep(0.8, 1.5, distanceBehind);
   thickness *= 1.0 - 0.75 * farWake;
   foam *= 1.0 - 0.45 * farWake;
+  // 船尾後方的浪花是海水慣性造成：形狀保留，但透明度壓到約 0.5，不能白到像高速航行
+  float sternSoft = smoothstep(0.97, 1.12, behind);
+  foam *= 1.0 - 0.5 * sternSoft;
+  thickness *= 1.0 - 0.6 * sternSoft;
   // 船前白沫圖層：只留水線邊緣一圈（蓋住照片被水線切掉的邊），往船身內、往海面都很快淡掉
   // 只留近側（靠相機這一舷），遠側的白沫在船的另一邊，不能蓋到船身上
   float nearSide = smoothstep(0.0, 0.01, lateral * sign(edgeLateral(behind)));
   float frontMask = exp(-pow((fromCenter - bandCenter) / 0.034, 2.0)) * nearSide;   // 中心與白沫帶一致，避免銜接處出現破洞
   foam = mix(foam, clamp(foam * 1.15, 0.0, 1.0) * frontMask, uFront);
   vec3 foamColor = mix(vec3(0.45, 0.80, 0.77), vec3(0.88, 0.97, 0.96), thickness * 0.8) * (0.9 + 0.1 * lace);
+  // 海面淡成紙色後，白沫要帶一點青色才看得見
+  foamColor = mix(foamColor, vec3(0.50, 0.76, 0.75), uSeaFade * 0.6);
   color = mix(color, foamColor, clamp(foam, 0.0, 1.0) * uWakeOpacity * foamMaxAlpha);
 
   // 船尾之後的行駛軌跡：很淡、很長，沿航向慢慢變寬變透明，只有稀疏的細碎泡沫與一點淡青色
@@ -221,6 +228,7 @@ void main() {
   float glint = pow(max(dot(normal, halfway), 0.0), 260.0);
   color += vec3(0.85, 0.97, 0.95) * glint * 0.9;
 
+  color = mix(color, vec3(0.980, 0.984, 0.988), uSeaFade);
   color = applyWake(color, ground, uTime, foamFlow);
 
   outColor = vec4(color, 1.0);

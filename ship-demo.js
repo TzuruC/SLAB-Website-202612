@@ -4,8 +4,10 @@ import { createOcean } from './ship-demo-ocean.js';
 
 const scene = document.querySelector('.SLABShip_Scene');
 const stage = document.querySelector('.SLABShip_Stage');
-const ocean = createOcean(document.querySelector('.SLABShip_Ocean'));   // 不支援 WebGL2 時為 null，退回 2D 海面
-const frontFoam = ocean ? createOcean(document.querySelector('.SLABShip_Front'), true) : null;   // 船前白沫圖層，蓋住水線切邊
+const oceanCanvas = document.querySelector('.SLABShip_Ocean');
+const frontCanvas = document.querySelector('.SLABShip_Front');
+const ocean = createOcean(oceanCanvas);   // 不支援 WebGL2 時為 null，退回 2D 海面
+const frontFoam = ocean ? createOcean(frontCanvas, true) : null;   // 船前白沫圖層，蓋住水線切邊
 const context = stage.getContext('2d');
 const asciiLayer = document.createElement('canvas');
 const asciiContext = asciiLayer.getContext('2d');
@@ -14,7 +16,7 @@ const shipUrl = import.meta.env.BASE_URL + encodeURI('assets/hero/藍紅船身�
 const asciiUrl = import.meta.env.BASE_URL + encodeURI('assets/hero/藍紅船身彩色貨櫃船-2R-ascii.txt');
 const seaUrl = import.meta.env.BASE_URL + 'assets/hero/fleet-voyage.jpg';
 const cycleSeconds = 20;
-const transitionMs = 1650;
+const transitionMs = 1200;   // 每一個 scroll tick（一步）的動畫時間
 
 // 一個循環內有兩次「下沉」：先緩緩抬起，再加速下沉，接近最低點時被水的浮力平順托住，最後緩緩浮回
 // 整段位移的速度是連續的（起點、最低點、終點速度都是 0），不會有撞到再彈起的感覺
@@ -101,13 +103,15 @@ function waterlineClip(left, top, shipWidth, shipHeight, driftX, driftY, depth) 
 
 function drawFrame(progress) {
   if (!water) return;
-  const paper = smooth((progress - 0.06) / 0.77);
+  // progress 0 到 2：0→1 海面變全透明（浪花留著、跟著船）；1→2 彩色船連同浪花一起 fadeOutUp，ASCII 船在原位浮現
+  const seaOut = smooth(progress);
+  const shipOut = smooth(progress - 1);
 
   // 船身位移與落水狀態（海面的尾流也要用，所以先算）
   const hasLayout = Boolean(layout);
   const shipWidth = hasLayout ? layout.width : 0;
   const shipHeight = hasLayout ? layout.height : 0;
-  const settle = reducedMotion.matches ? 0 : 1 - smooth(progress / 0.23);
+  const settle = reducedMotion.matches ? 0 : 1 - smooth(seaOut / 0.4);
   const amplitude = Math.min(1, shipWidth / 570);
   const plungeDepth = plungeStarts.reduce((sum, start) => sum + plunge(phase, start), 0);
   // 下沉時船體往右下稍微偏一點，浮起來時再回到原位
@@ -117,25 +121,30 @@ function drawFrame(progress) {
   const sway = Math.sin(phaseTurn) + 0.35 * Math.sin(2 * phaseTurn + 1.1);
   const shiftX = amplitude * settle * (3 * (swell(phase, 1.3, 5.6) + swell(phase, 11.3, 5.8) + plungeDepth) + 7 * sway);
   const shiftY = amplitude * settle * (3 * plungeDepth + 1.2 * sway);
-  const wakeOpacity = 1 - smooth(progress / 0.64);
+  const wakeOpacity = 1 - shipOut;
+  const shipLift = shipOut * shipHeight * 0.2;   // 第二步：船與浪花一起往上飄
   // 浪花濃度 = 延遲一小段時間之後的下沉深度（只取壓進水的部分，抬起時不產生浪花）
   const burst = reducedMotion.matches ? 0
     : clamp(plungeStarts.reduce((sum, start) => sum + plunge(phase - foamLagSeconds, start), 0));
 
   const oceanReady = ocean && !ocean.isLost();   // WebGL 掉了就退回 2D 海面
+  // 第一步海面在著色器裡淡成紙色（浪花不受影響）；第二步整個圖層（浪花）跟著船淡出
+  for (const canvas of [oceanCanvas, frontCanvas]) {
+    canvas.style.opacity = String(1 - shipOut);
+  }
   if (oceanReady) {
     context.clearRect(0, 0, width, height);
-    if (paper < 1) {
+    if (shipOut < 1) {
       // 近側船舷線：船首跟著船身位移，船尾端留在水裡
       const edgePoints = hasLayout
         ? Array.from({ length: 9 }, (_, index) => {
           const [pointX, pointY] = wakePoint(index / 8, false, 0, shiftX / shipWidth, shiftY / shipHeight);
-          return [layout.left + pointX * shipWidth, layout.top + pointY * shipHeight];
+          return [layout.left + pointX * shipWidth, layout.top + pointY * shipHeight - shipLift];
         })
         : null;
       const wake = hasLayout ? { edgePoints, opacity: wakeOpacity, burst } : null;
-      ocean.draw(seaTime, layout, wake);
-      if (frontFoam) frontFoam.draw(seaTime, layout, wake);
+      ocean.draw(seaTime, layout, wake, seaOut);
+      if (frontFoam) frontFoam.draw(seaTime, layout, wake, seaOut);
     } else if (frontFoam) {
       frontFoam.draw(seaTime, null, null);
     }
@@ -143,63 +152,33 @@ function drawFrame(progress) {
     if (frontFoam) frontFoam.draw(seaTime, null, null);   // 清掉船前白沫圖層
     water.drawSea(context, width, height, seaTime);
   }
+  const paper = oceanReady ? 0 : seaOut;   // 2D 退路沒有獨立的海面畫布，用底色蓋掉模擬淡出
   context.fillStyle = `rgba(250, 251, 252, ${paper})`;
   context.fillRect(0, 0, width, height);
   if (!hasLayout) return;
 
   const { left, top } = layout;
 
-  const gray = smooth((progress - 0.04) / 0.27);
-  const reveal = clamp((progress - 0.22) / 0.69);
+  // 彩色船：第二步像 fadeOutUp，變透明並往上飄走（連同水線裁切與白沫）
   const drawShip = () => {
     context.save();
-    // 轉場時浪花淡出，水線裁切也跟著收掉，避免露出生硬的切邊
-    context.clip(waterlineClip(left, top, shipWidth, shipHeight, shiftX, shiftY, wakeOpacity));
-    context.filter = gray > 0 ? `grayscale(${gray})` : 'none';
-    context.drawImage(picture, left + shiftX, top + shiftY, shipWidth, shipHeight);
+    context.globalAlpha = 1 - shipOut;
+    // 海面退場時浪花淡出，水線裁切也跟著收掉，避免露出生硬的切邊
+    context.clip(waterlineClip(left, top, shipWidth, shipHeight, shiftX, shiftY - shipLift, wakeOpacity));
+    context.drawImage(picture, left + shiftX, top + shiftY - shipLift, shipWidth, shipHeight);
     context.restore();
   };
-  const paintShip = () => {
-    if (reveal === 1) {
-      context.drawImage(asciiLayer, left, top, shipWidth, shipHeight);
-      return;
-    }
-    if (reveal === 0) {
-      drawShip();
-      return;
-    }
-    // Both representations use the same destination. Only the moving band blends.
-    const band = shipHeight * 0.085;
-    const edge = top - band + reveal * (shipHeight + band);
-    const strip = band / 8;
-    const drawRegion = (start, end, ink) => {
-      if (end <= start) return;
-      context.save();
-      context.beginPath();
-      context.rect(0, start, width, end - start);
-      context.clip();
-      if (ink < 1) {
-        context.globalAlpha = 1 - ink;
-        drawShip();
-      }
-      if (ink > 0) {
-        context.globalAlpha = ink;
-        context.drawImage(asciiLayer, left, top, shipWidth, shipHeight);
-      }
-      context.restore();
-    };
-    drawRegion(top, Math.min(top + shipHeight, edge), 1);
-    for (let i = 0; i < 8; i++) {
-      drawRegion(Math.max(top, edge + i * strip), Math.min(top + shipHeight, edge + (i + 1) * strip),
-        1 - smooth((i + 0.5) / 8));
-    }
-    drawRegion(Math.max(top, edge + band), top + shipHeight, 0);
-  };
-
-  paintShip();
+  // ASCII 船固定在原位，彩色船飄走時慢慢浮現
+  if (shipOut > 0) {
+    context.save();
+    context.globalAlpha = shipOut;
+    context.drawImage(asciiLayer, left, top, shipWidth, shipHeight);
+    context.restore();
+  }
+  if (shipOut < 1) drawShip();
   // 浪花畫在船的前面，蓋住被水線切掉的船底邊緣
   // WebGL 尾流已經畫在海面層；只有退回 2D 海面時才用舊的 2D 浪花
-  if (!oceanReady && wakeOpacity > 0) water.drawWake(context, layout, phase, cycleSeconds, shiftX, shiftY, wakeOpacity, burst);
+  if (!oceanReady && wakeOpacity > 0) water.drawWake(context, layout, phase, cycleSeconds, shiftX, shiftY - shipLift, wakeOpacity, burst);
 }
 
 function resizeStage() {
@@ -243,7 +222,7 @@ function animate(time) {
       progress = target > progress ? Math.min(target, progress + step) : Math.max(target, progress - step);
     }
   }
-  const playing = picture && !reducedMotion.matches && (progress < 1 || target === 0);
+  const playing = picture && !reducedMotion.matches && (progress < 1 || target === 0 || progress !== target);
   previousTime = playing ? time : undefined;
   scene.style.setProperty('--hint-opacity', progress === target ? '1' : '0');
   drawFrame(progress);
@@ -254,25 +233,43 @@ function requestFrame() {
   if (frameId === undefined) frameId = requestAnimationFrame(animate);
 }
 
-function showAscii(enabled) {
-  const next = enabled ? 1 : 0;
+const stepHints = [
+  '向下滾一格：海面淡出',
+  '再滾一格：彩色船淡出，轉為 ASCII（向上滾回上一步）',
+  '向上滾一格回到上一步',
+];
+
+/**
+ * 轉場往前或往回一步。每個 scroll tick 只走一步：0 航行 → 1 海面淡出 → 2 彩色船淡出、ASCII 浮現
+ * @param {number} direction 1 往前一步、-1 退回一步
+ */
+function stepScene(direction) {
+  const next = Math.max(0, Math.min(2, target + direction));
   if (next === target) return;
   target = next;
-  document.querySelector('.SLABShip_Hint').textContent = enabled
-    ? '向上滾一格回到航行畫面'
-    : '向下滾一格觀看 ASCII 轉場';
+  document.querySelector('.SLABShip_Hint').textContent = stepHints[target];
   requestFrame();
+}
+
+// 一次滾動（滾輪、慣性捲動、按住按鍵）只算一個 tick：走完一步後要先安靜一小段時間，下一次才算新的 tick
+let tickLockedUntil = 0;
+function acceptTick(direction) {
+  const now = performance.now();
+  const locked = now < tickLockedUntil;
+  tickLockedUntil = Math.max(tickLockedUntil, now + (locked ? 140 : 380));
+  if (locked) return;
+  stepScene(direction);
 }
 
 window.addEventListener('resize', resizeStage);
 window.addEventListener('wheel', event => {
   if (event.ctrlKey || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
-  showAscii(event.deltaY > 0);
+  acceptTick(event.deltaY > 0 ? 1 : -1);
 }, { passive: true });
 window.addEventListener('keydown', event => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
-  if (event.key === 'ArrowDown' || event.key === 'PageDown') showAscii(true);
-  if (event.key === 'ArrowUp' || event.key === 'PageUp') showAscii(false);
+  if (event.key === 'ArrowDown' || event.key === 'PageDown') acceptTick(1);
+  if (event.key === 'ArrowUp' || event.key === 'PageUp') acceptTick(-1);
 });
 scene.addEventListener('touchstart', event => {
   touchStartY = event.touches.length === 1 ? event.touches[0].clientY : undefined;
@@ -281,7 +278,7 @@ scene.addEventListener('touchend', event => {
   if (touchStartY === undefined || event.touches.length) return;
   const distance = touchStartY - event.changedTouches[0].clientY;
   touchStartY = undefined;
-  if (Math.abs(distance) >= 30) showAscii(distance > 0);
+  if (Math.abs(distance) >= 30) acceptTick(distance > 0 ? 1 : -1);
 }, { passive: true });
 scene.addEventListener('touchcancel', () => { touchStartY = undefined; });
 reducedMotion.addEventListener('change', requestFrame);
