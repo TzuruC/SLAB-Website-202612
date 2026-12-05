@@ -4,3 +4,6 @@ dist/
 *.log
 Thumbs.db
 .DS_Store
+
+# Obsidian 個人設定
+開發歷程/plan/.obsidian/
