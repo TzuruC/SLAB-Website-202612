@@ -1,7 +1,7 @@
-const flow = document.querySelector('.flow');
+const flow = document.querySelector('.SLABFlow');
 if (flow && 'IntersectionObserver' in window) {
   const observer = new IntersectionObserver(([entry]) => {
-    flow.classList.toggle('is-visible', entry.isIntersecting);
+    flow.classList.toggle('SLABIsVisible', entry.isIntersecting);
   });
   observer.observe(flow);
 }

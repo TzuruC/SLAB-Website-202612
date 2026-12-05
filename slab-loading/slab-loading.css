@@ -23,6 +23,8 @@
 }
 .slab-loading[hidden] { display: none; }
 html.slab-loading-lock { overflow: hidden; }
+/* 減少動態：遮罩不顯示（JS 同時不會鎖捲動） */
+@media (prefers-reduced-motion: reduce) { .slab-loading { display: none !important; } }
 
 /* 文字 */
 .slab-loading-text { font: 12px/1 "Segoe UI", "Microsoft JhengHei", sans-serif; letter-spacing: .4em; text-indent: .4em; color: var(--slab-loading-text-color); }

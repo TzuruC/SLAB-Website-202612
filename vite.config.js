@@ -4,7 +4,7 @@ export default defineConfig({
   base: './',
   build: {
     rollupOptions: {
-      input: ['index.html', 'solutions.html', 'corporate.html'],
+      input: ['index.html', 'solutions.html', 'corporate.html', 'ship-demo.html'],
     },
   },
 });

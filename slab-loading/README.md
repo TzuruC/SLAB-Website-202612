@@ -96,6 +96,7 @@ document.addEventListener("slab-loading-end", function () { /* 同上 */ });
 
 - **瀏覽器**：雷達顯現與完成掃滿使用 CSS `@property`，Chrome / Edge 85+、Safari 16.4+、Firefox 128+ 完整支援。較舊的瀏覽器仍可正常載入與退場，但入場與完成的「掃過」效果會變成瞬間切換。
 - **內容安全政策（CSP）**：logo 以 `data:` URI 內嵌在 CSS，若網站有設定 `img-src`，需要允許 `data:`。
+- **減少動態**：使用者系統開啟「減少動態」（`prefers-reduced-motion: reduce`）時，不顯示遮罩、不鎖捲動，直接視為已結束（`finish()` 的 Promise 會 resolve）。
 - **捲動**：顯示期間會在 `<html>` 加上 `slab-loading-lock` 鎖住捲動，退場結束後移除。
 - **命名**：所有 class、CSS 變數、keyframes 都以 `slab-loading` 開頭，不會干擾宿主網站的樣式。
 - **畫面由 JS 注入**：遮罩的 HTML 由 `slab-loading.js` 在 `<body>` 開頭插入，宿主頁面不需要自己寫任何標記。

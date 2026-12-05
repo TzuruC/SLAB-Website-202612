@@ -61,8 +61,25 @@
         }, doneMs));
     }
 
+    function isReducedMotion() {
+        return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    }
+
+    function endImmediately() {
+        screen.hidden = true;
+        document.documentElement.classList.remove("slab-loading-lock");
+        currentPhase = "ended";
+        resolveEndPromises();
+        document.dispatchEvent(new CustomEvent("slab-loading-end"));
+    }
+
     function begin() {
         clearPhaseTimers();
+        // 減少動態：不顯示遮罩、不鎖捲動，直接視為結束
+        if (isReducedMotion()) {
+            endImmediately();
+            return;
+        }
         screen.hidden = false;
         document.documentElement.classList.add("slab-loading-lock");
         setPhase("enter");

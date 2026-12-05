@@ -1,4 +1,4 @@
-﻿const navigationHeader = document.querySelector('.site-header');
+﻿const navigationHeader = document.querySelector('.SLABSiteHeader');
 const spacer = document.createElement('div');
 spacer.setAttribute('aria-hidden', 'true');
 navigationHeader.after(spacer);
@@ -6,7 +6,7 @@ navigationHeader.after(spacer);
 function updateNavigation() {
   const height = navigationHeader.offsetHeight;
   const pinned = window.scrollY >= Math.max(160, height);
-  navigationHeader.classList.toggle('is-pinned', pinned);
+  navigationHeader.classList.toggle('SLABIsPinned', pinned);
   spacer.style.height = pinned ? height + 'px' : '0';
   document.documentElement.style.setProperty('--nav-height', height + 'px');
 }
@@ -16,10 +16,10 @@ window.addEventListener('scroll', updateNavigation, { passive: true });
 window.addEventListener('pageshow', updateNavigation);
 updateNavigation();
 
-for (const photo of document.querySelectorAll('.deck-photo, .safety-photo img')) {
+for (const photo of document.querySelectorAll('.SLABDeckPhoto, .SLABSafetyPhoto img')) {
   function showFallback() {
     photo.style.display = 'none';
-    const message = photo.parentElement.querySelector('.photo-unavailable');
+    const message = photo.parentElement.querySelector('.SLABPhotoUnavailable');
     if (message) message.hidden = false;
   }
   photo.addEventListener('error', showFallback);

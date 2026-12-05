@@ -1,5 +1,5 @@
-const strip = document.querySelector('.field-strip');
-const sequence = strip.querySelector('.field-sequence');
+const strip = document.querySelector('.SLABField_Strip');
+const sequence = strip.querySelector('.SLABField_Sequence');
 const copy = sequence.cloneNode(true);
 copy.setAttribute('aria-hidden', 'true');
 sequence.after(copy);
@@ -44,7 +44,7 @@ strip.addEventListener('pointerdown', event => {
   lastX = event.clientX;
   if (event.pointerType === 'mouse') {
     strip.setPointerCapture(pointer);
-    strip.classList.add('dragging');
+    strip.classList.add('SLABIsDragging');
   }
   updatePlayback();
 });
@@ -56,7 +56,7 @@ strip.addEventListener('pointermove', event => {
 function finishDrag(event) {
   if (pointer !== event.pointerId) return;
   pointer = null;
-  strip.classList.remove('dragging');
+  strip.classList.remove('SLABIsDragging');
   hover = event.pointerType === 'mouse' && strip.contains(document.elementFromPoint(event.clientX, event.clientY));
   updatePlayback();
 }
@@ -67,10 +67,10 @@ document.addEventListener('visibilitychange', updatePlayback);
 motion.addEventListener('change', updatePlayback);
 updatePlayback();
 
-const voyage = document.querySelector('.voyage');
+const voyage = document.querySelector('.SLABVoyage');
 if (voyage) {
-  const frame = voyage.querySelector('.voyage-frame');
-  const intro = document.querySelector('.fleet-operations');
+  const frame = voyage.querySelector('.SLABVoyage_Frame');
+  const intro = document.querySelector('.SLABFleet_Operations');
   function updateVoyage() {
     const distance = voyage.offsetHeight - frame.offsetHeight;
     const progress = !motion.matches && distance > 0 ? Math.min(1, Math.max(0, -voyage.getBoundingClientRect().top / distance)) : 0;
@@ -79,7 +79,7 @@ if (voyage) {
     frame.style.setProperty('--copy', 1 - lift);
     intro.style.setProperty('--intro', Math.min(1, Math.max(0, (progress - 0.56) / 0.25)));
     intro.inert = !motion.matches && progress <= 0.56;
-    frame.querySelector('.title').inert = lift >= 1;
+    frame.querySelector('.SLABTitle').inert = lift >= 1;
   }
   window.addEventListener('scroll', updateVoyage, { passive: true });
   window.addEventListener('resize', updateVoyage);
