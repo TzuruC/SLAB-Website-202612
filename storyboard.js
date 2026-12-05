@@ -79,6 +79,9 @@ if (voyage && shipScene) {
   const cargoIntro = document.querySelector('.SLABCargoIntro');
   // 寬螢幕：船縮小並移到右邊（中心在寬度 70% 處），左邊留給文字；窄螢幕維持置中
   const shipStage = createShipStage(shipScene, {
+    // 圖片載入完成並畫出第一幀後，才拿掉載入中的深海色底（避免白色標題先疊在近白的底上）
+    onReady: () => requestAnimationFrame(() => requestAnimationFrame(() => shipScene.classList.remove('SLABIsLoading'))),
+    onError: () => shipScene.classList.remove('SLABIsLoading'),
     shipPlacement: width => (width >= 900 ? { scale: 0.84, centerX: 0.7 } : { scale: 1, centerX: 0.5 }),
   });
   const range = (progress, start, end) => Math.min(1, Math.max(0, (progress - start) / (end - start)));
@@ -125,4 +128,14 @@ if (siteHeader && shipScene) {
   const updateHeader = () => siteHeader.classList.toggle('SLABIsSolid', window.scrollY > 24);
   window.addEventListener('scroll', updateHeader, { passive: true });
   updateHeader();
+}
+
+// 開發用：網址加 ?fps 顯示效能量測面板（ship-fps.js），量完可以整段刪掉
+if (new URLSearchParams(location.search).has('fps')) {
+  import('./ship-fps.js').then(({ startFpsMeter }) => {
+    startFpsMeter(() => {
+      const voyageDistance = voyage ? voyage.offsetHeight - innerHeight : 1;
+      return `捲動 ${(scrollY / voyageDistance * 100).toFixed(0)}%（開場區）`;
+    });
+  });
 }

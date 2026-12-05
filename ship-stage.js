@@ -7,7 +7,7 @@ import { createOcean } from './ship-demo-ocean.js';
  * 建立船舶舞台：WebGL 海面、彩色船、白色格線滑入、即時 ASCII 船。
  * 轉場由外部驅動：setProgress() 直接設定進度（捲動連動用），goTo() 則用動畫走到指定進度（滾輪逐格用）
  * @param {HTMLElement} scene 內含 .SLABShip_Ocean、.SLABShip_Stage、.SLABShip_Front 三個畫布的容器
- * @param {{onFrame?: Function, onError?: Function, shipPlacement?: Function}} [options] onFrame 每畫一幀呼叫一次；onError 在圖片載入失敗時呼叫；shipPlacement(width, height) 回傳 {scale, centerX}：船的縮放與水平中心（佔寬度的比例）
+ * @param {{onFrame?: Function, onReady?: Function, onError?: Function, shipPlacement?: Function}} [options] onFrame 每畫一幀呼叫一次；onReady 在圖片載入完成、第一幀排入畫面時呼叫；onError 在圖片載入失敗時呼叫；shipPlacement(width, height) 回傳 {scale, centerX}：船的縮放與水平中心（佔寬度的比例）
  * @returns {{setProgress: Function, goTo: Function, getTarget: Function, setPaused: Function, destroy: Function}} 舞台控制物件
  */
 export function createShipStage(scene, options = {}) {
@@ -354,6 +354,7 @@ export function createShipStage(scene, options = {}) {
     grid = artwork;
     water = createWater(seaImage);
     resizeStage();
+    if (options.onReady) options.onReady();
   }).catch(error => {
     console.error('Ship stage could not load its artwork.', error);
     if (options.onError) options.onError(error);

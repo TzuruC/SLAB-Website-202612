@@ -456,3 +456,8 @@
 - index.html：原本獨立的「船隊戰情室」區塊搬進開場畫面成為 SLABVoyage_Operations 面板（#approach 錨點改為 SLABVoyage_Anchor）；新增 SLABVoyage_Alerts 面板（警報數據分析，內文為暫擬）
 - corporate.scss：開場區高度 400svh；面板樣式（桌機靠左、手機在下方）；減少動態時面板變成一般區塊
 - 檢測：桌機 1445 寬與手機 390 寬各截捲動位置，三個場景文字與船位置符合；console 只有原本的 favicon.ico 404
+
+## 2026-12-05 首頁船舶整合批次 5（驗收）
+- ship-stage.js：新增 options.onReady（圖片載入完成後呼叫）；storyboard.js 以它在第一幀畫出後移除舞台的 SLABIsLoading；index.html 舞台加上 SLABIsLoading；ship-stage.scss 載入中先鋪深海色底
+- 開發歷程/2026-12-05_14-27_[SLAB官網]_首頁船舶整合驗收記錄.md：build、console、暫停繪製、載入時間已驗證；真實 fps 需在真實 Chrome 量（我的環境只有軟體 GPU），附量測用貼上程式與記錄表
+- plan 檔狀態更新為批次 1 到 4 完成、批次 5 待真機量測

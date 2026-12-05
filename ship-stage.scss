@@ -13,3 +13,5 @@
   z-index: -1;
   pointer-events: none;
 }
+// 載入中先鋪深海色，白色標題才看得見；storyboard.js 在第一幀畫出後移除 SLABIsLoading
+.SLABFleet_Home .SLABShip_Scene.SLABIsLoading { background-color: #0d2e40; }
