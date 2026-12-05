@@ -19,6 +19,14 @@ uniform vec2 uEdge[9];      // 近側船舷線：每點是（離船首的距離 
 uniform float uWakeOpacity; // 尾流濃度，轉場時淡出
 uniform float uBurst;
 uniform float uSeaFade;
+uniform float uGridPitch;   // 經緯線格距（畫布像素），對應 CSS 的 48px
+// 背景底色：冷白底加上經緯線，與 ship-demo.scss 的 body 背景一致
+vec3 paperColor() {
+  float cssPixel = uGridPitch / 48.0;
+  float fromTop = uResolution.y - gl_FragCoord.y;
+  float onLine = max(step(mod(gl_FragCoord.x, uGridPitch), cssPixel - 0.001), step(mod(fromTop, uGridPitch), cssPixel - 0.001));
+  return mix(vec3(0.980, 0.984, 0.988), vec3(0.890, 0.910, 0.929), onLine);
+}
 float gCover = 0.0;   // 這個像素是否已被白色背景蓋住（0 到 1）   // 0 = 海面完整，1 = 海面全透明（只剩跟著船的白沫）
 uniform float uFront;       // 1 = 船前白沫圖層：只畫水線邊的白沫，輸出帶透明度，蓋在船的前面       // 0 到 1，落水瞬間尾流變寬變濃
 out vec4 outColor;
@@ -155,7 +163,7 @@ vec3 applyWake(vec3 color, vec2 ground, float time, float foamFlow) {
   foam = mix(foam, clamp(foam * 1.15, 0.0, 1.0) * frontMask, uFront);
   vec3 foamColor = mix(vec3(0.45, 0.80, 0.77), vec3(0.88, 0.97, 0.96), thickness * 0.8) * (0.9 + 0.1 * lace);
   // 海面淡成透明（紙色）後，白沫底下的青綠也跟著變成背景的純白
-  foamColor = mix(foamColor, vec3(0.980, 0.984, 0.988), gCover);
+  foamColor = mix(foamColor, paperColor(), gCover);
   color = mix(color, foamColor, clamp(foam, 0.0, 1.0) * uWakeOpacity * foamMaxAlpha);
 
   // 船尾之後的行駛軌跡：很淡、很長，沿航向慢慢變寬變透明，只有稀疏的細碎泡沫與一點淡青色
@@ -232,7 +240,7 @@ void main() {
   float glint = pow(max(dot(normal, halfway), 0.0), 260.0);
   color += vec3(0.85, 0.97, 0.95) * glint * 0.9;
 
-  color = mix(color, vec3(0.980, 0.984, 0.988), gCover);
+  color = mix(color, paperColor(), gCover);
   color = applyWake(color, ground, uTime, foamFlow);
 
   outColor = vec4(color, 1.0);

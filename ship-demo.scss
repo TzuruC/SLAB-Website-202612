@@ -1,6 +1,18 @@
 $stage-background: #fafbfc;
+// 經緯線底紋：格距與線色要和 ship-demo-ocean.frag 的 paperColor() 一致，海面被白色蓋掉時才接得上
+$grid-pitch: 48px;
+$grid-line: #e3e8ed;
 
-html, body { margin: 0; overflow: hidden; background: $stage-background; }
+html, body {
+  margin: 0;
+  overflow: hidden;
+  background-color: $stage-background;
+  background-image:
+    linear-gradient(to right, $grid-line 1px, transparent 1px),
+    linear-gradient(to bottom, $grid-line 1px, transparent 1px);
+  background-size: $grid-pitch $grid-pitch;
+  background-position: 0 0;
+}
 .SLABShip_Scene { position: relative; height: 100svh; }
 // 海面（WebGL）在最下層，船與 ASCII 的 2D 畫布疊在上面
 .SLABShip_Ocean { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }

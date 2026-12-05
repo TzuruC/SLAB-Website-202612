@@ -137,6 +137,7 @@ export function createOcean(canvas, front = false) {
     burst: gl.getUniformLocation(program, 'uBurst'),
     front: gl.getUniformLocation(program, 'uFront'),
     seaFade: gl.getUniformLocation(program, 'uSeaFade'),
+    gridPitch: gl.getUniformLocation(program, 'uGridPitch'),
   };
   const vertexArray = gl.createVertexArray();
   let renderRatio = 1;
@@ -170,6 +171,7 @@ export function createOcean(canvas, front = false) {
       gl.bindVertexArray(vertexArray);
       gl.uniform1f(uniforms.front, front ? 1 : 0);
       gl.uniform1f(uniforms.seaFade, seaFade);
+      gl.uniform1f(uniforms.gridPitch, 48 * renderRatio);
       if (front) {
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);

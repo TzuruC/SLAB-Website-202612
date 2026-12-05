@@ -111,7 +111,7 @@ function drawFrame(progress) {
   const hasLayout = Boolean(layout);
   const shipWidth = hasLayout ? layout.width : 0;
   const shipHeight = hasLayout ? layout.height : 0;
-  const settle = reducedMotion.matches ? 0 : 1 - smooth(shipOut / 0.4);
+  const settle = reducedMotion.matches ? 0 : 1;   // 三個分鏡船都持續輕輕浮動；ASCII 船用同一組位移，才會和彩色船對齊
   const amplitude = Math.min(1, shipWidth / 570);
   const plungeDepth = plungeStarts.reduce((sum, start) => sum + plunge(phase, start), 0);
   // 下沉時船體往右下稍微偏一點，浮起來時再回到原位
@@ -160,7 +160,7 @@ function drawFrame(progress) {
 
   const { left, top } = layout;
 
-  // 彩色船只畫在分界線以上；ASCII 船固定在原位，只畫在分界線以下
+  // 彩色船只畫在分界線以上；ASCII 船跟彩色船同樣位移，只畫在分界線以下
   if (shipOut < 1) {
     context.save();
     context.beginPath();
@@ -175,7 +175,7 @@ function drawFrame(progress) {
     context.beginPath();
     context.rect(0, wipeY, width, height - wipeY);
     context.clip();
-    context.drawImage(asciiLayer, left, top, shipWidth, shipHeight);
+    context.drawImage(asciiLayer, left + shiftX, top + shiftY, shipWidth, shipHeight);   // 與彩色船同樣的位移，過場時兩艘船疊得起來
     context.restore();
   }
   // 浪花畫在船的前面，蓋住被水線切掉的船底邊緣
@@ -217,14 +217,14 @@ function animate(time) {
       progress = target;
     } else {
       const step = elapsed / transitionMs;
-      if (progress < 2 || target < 2) {   // 彩色船還在就持續動（海面變透明後浪花與船的動畫照舊）
+      {   // 三個分鏡都持續播放（海面透明、ASCII 階段船仍輕輕浮動）
         phase = (phase + elapsed / 1000) % cycleSeconds;
         seaTime += elapsed / 1000;
       }
       progress = target > progress ? Math.min(target, progress + step) : Math.max(target, progress - step);
     }
   }
-  const playing = picture && !reducedMotion.matches && (progress < 2 || target < 2 || progress !== target);
+  const playing = picture && !reducedMotion.matches && true;
   previousTime = playing ? time : undefined;
   scene.style.setProperty('--hint-opacity', progress === target ? '1' : '0');
   drawFrame(progress);

@@ -350,3 +350,13 @@
 
 ## 2026-12-05 第二格改為 ASCII slideInUp 遮罩
 - ship-demo.js：取消彩色船淡出與上飄；ASCII 從畫面下緣往上滑入，分界線以下是 ASCII（船與浪花圖層以 clip-path 同步裁切）
+
+## 2026-12-05 第 2 分鏡即時轉 ASCII：先擬計畫，試作已還原（patch 存 scratchpad），新增全域 skill /rumi-make-plan
+
+## 2026-12-05 批次 1：ASCII 船持續浮動並與前兩分鏡對齊
+- ship-demo.js：settle 不再隨過場收掉；ASCII 層以與彩色船相同的 shiftX／shiftY 繪製；動畫在最後一格也持續播放（尚未取樣浪花，批次 2、3 再做）
+
+## 2026-12-05 臨時需求：白色底改為經緯線底紋
+- ship-demo.scss：html／body 背景改為 48px 格距、#e3e8ed 細線的格線（$grid-pitch、$grid-line）
+- ship-demo-ocean.frag／ship-demo-ocean.js：新增 paperColor() 與 uGridPitch，白色背景滑入蓋住海面時畫出同樣的格線；白沫轉白時用同一個底色
+- 2D 退路（無 WebGL）的淡出仍是純色蓋板，沒有格線
