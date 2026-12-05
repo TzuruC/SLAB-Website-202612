@@ -54,8 +54,8 @@ function buildCamera() {
 }
 const camera = buildCamera();
 
-// 海流速度（波紋單位／秒）。畫面中央約等於 0.72 × 24 = 17 像素／秒，越遠因透視看起來越慢
-const currentSpeed = 0.72;
+// 海流速度（波紋單位／秒）。畫面中央約等於 1.2 × 24 = 29 像素／秒，越遠因透視看起來越慢
+const currentSpeed = 1.2;
 
 /**
  * 畫面上的一點（CSS 像素）換算成水面上的位置，與著色器的投影相同
