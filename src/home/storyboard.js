@@ -1,4 +1,4 @@
-import { createShipStage } from './ship-stage.js';
+import { createShipStage } from '../ship/ship-stage.js';
 import { setupHomeScenes } from './home-scenes.js';
 const strip = document.querySelector('.SLABField_Strip');
 const sequence = strip.querySelector('.SLABField_Sequence');
@@ -87,7 +87,7 @@ if (voyage && shipScene && siteHeader) {
 
 // 開發用：網址加 ?fps 顯示效能量測面板（ship-fps.js），量完可以整段刪掉
 if (new URLSearchParams(location.search).has('fps')) {
-  import('./ship-fps.js').then(({ startFpsMeter }) => {
+  import('../ship/ship-fps.js').then(({ startFpsMeter }) => {
     startFpsMeter(() => `場景 ${document.body.dataset.scene ?? '-'}，捲動 ${Math.round(scrollY)}px`);
   });
 }

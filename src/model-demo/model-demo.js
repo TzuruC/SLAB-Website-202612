@@ -19,7 +19,7 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 // 每個方向都是「最小／最大角度」，船的角度任何時候都不會超出這個範圍
 // 滑鼠在區域最左／最上邊緣時轉到 min，最右／最下邊緣時轉到 max
 const yawRangeDegrees = { min: -12, max: -8 };     // 左右
-const pitchRangeDegrees = { min: -15, max: -6 };    // 上下
+const pitchRangeDegrees = { min: -10, max: -6 };    // 上下
 // 滑鼠在正中間時的初始角度（超出範圍時會自動被拉回範圍內）
 const startYawDegrees = MathUtils.clamp(-9, yawRangeDegrees.min, yawRangeDegrees.max);
 const startPitchDegrees = MathUtils.clamp(0, pitchRangeDegrees.min, pitchRangeDegrees.max);
