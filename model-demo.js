@@ -15,8 +15,8 @@ const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 // 上下：負數是看到比較平的側面，正數是從更高的地方往下看
 // 每個方向都是「最小／最大角度」，船的角度任何時候都不會超出這個範圍
 // 滑鼠在區域最左／最上邊緣時轉到 min，最右／最下邊緣時轉到 max
-const yawRangeDegrees = { min: -20, max: -8 };     // 左右
-const pitchRangeDegrees = { min: -15, max: 0 };    // 上下
+const yawRangeDegrees = { min: -12, max: -8 };     // 左右
+const pitchRangeDegrees = { min: -15, max: -6 };    // 上下
 // 滑鼠在正中間時的初始角度（超出範圍時會自動被拉回範圍內）
 const startYawDegrees = MathUtils.clamp(-9, yawRangeDegrees.min, yawRangeDegrees.max);
 const startPitchDegrees = MathUtils.clamp(0, pitchRangeDegrees.min, pitchRangeDegrees.max);
@@ -25,7 +25,13 @@ const downExtraYawDegrees = 0; // 滑鼠往下走到底時，船再多轉這麼�
 // 滑鼠在區域內才會慢慢轉，走到區域邊緣就轉到上限，超出區域視同最上、最下、最左、最右
 const reactHalfWidthRatio = 0.165;   // 區域左右各延伸：畫面高度 × 0.165
 const reactHalfHeightRatio = 0.11;   // 區域上下各延伸：畫面高度 × 0.11
-const followSpeed = 4;                           // 數字越大，越快跟上滑鼠
+// 滑鼠超出區域左右邊緣後，角度不再變化，改成讓船在畫面上左右平移（往滑鼠的方向）
+const maxShiftPixels = 80;           // 船最多平移幾個畫面像素
+const shiftFollowSpeed = 0.8;        // 平移跟上目標的速度，比轉角度的 followSpeed 慢很多，所以追得很慢、很有拖曳感
+const shiftRampWidthRatio = 2.5;    // 滑鼠超出區域邊緣多遠才平移到最大：區域半寬 × 2.5（數字越大，靈敏度越低，要走越遠才到最大）
+// 轉動中心在船身長度上的位置：從船尾算起的比例，0 是船尾，0.5 是正中間，1 是船頭
+const pivotFromSternRatio = 2 / 5;
+const followSpeed = 4;                          // 數字越大，越快跟上滑鼠
 const modelUrl = import.meta.env.BASE_URL + 'assets/models/magura_v3_usv/scene.gltf';
 
 const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -46,21 +52,27 @@ const pivot = new Group();
 scene.add(pivot);
 
 // 滑鼠位置換成 -1 ~ 1：左上 (-1, 1)、右下 (1, -1)，中心是 (0, 0)
-const mouse = { x: 0, y: 0 };
+// shiftX：超出區域後的平移量，-1 ~ 1（0 是沒超出，±1 是平移到最大）
+const mouse = { x: 0, y: 0, shiftX: 0 };
 // 起點直接放在初始角度，載入時才不會從範圍外慢慢轉進來
-const current = { yaw: MathUtils.degToRad(startYawDegrees), pitch: MathUtils.degToRad(startPitchDegrees) };
+const current = { yaw: MathUtils.degToRad(startYawDegrees), pitch: MathUtils.degToRad(startPitchDegrees), shiftX: 0 };
 
 function updateMouse(clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
   const halfWidth = rect.height * reactHalfWidthRatio;
   const halfHeight = rect.height * reactHalfHeightRatio;
   // 換算成以區域邊緣為 1 的位置：區域中心 (0, 0)，區域邊緣是 ±1，超出區域就停在 ±1
-  mouse.x = MathUtils.clamp((clientX - (rect.left + rect.width / 2)) / halfWidth, -1, 1);
+  const rawX = (clientX - (rect.left + rect.width / 2)) / halfWidth;
+  mouse.x = MathUtils.clamp(rawX, -1, 1);
+  // 超出區域的部分換成平移量：剛好在邊緣是 0，再多走一段（shiftRampWidthRatio）就到 ±1
+  const overshoot = Math.max(Math.abs(rawX) - 1, 0) / shiftRampWidthRatio;
+  // smoothstep 是慢－快－慢的 ease 曲線：剛開始平移和快到最大時都比較慢，中間比較快
+  mouse.shiftX = Math.sign(rawX) * MathUtils.smoothstep(overshoot, 0, 1);
   mouse.y = MathUtils.clamp(-(clientY - (rect.top + rect.height / 2)) / halfHeight, -1, 1);
 }
 window.addEventListener('pointermove', event => updateMouse(event.clientX, event.clientY));
 // 滑鼠移出視窗時回到正中間
-document.addEventListener('pointerleave', () => { mouse.x = 0; mouse.y = 0; });
+document.addEventListener('pointerleave', () => { mouse.x = 0; mouse.y = 0; mouse.shiftX = 0; });
 
 function resize() {
   const { clientWidth, clientHeight } = canvas;
@@ -72,7 +84,7 @@ window.addEventListener('resize', resize);
 resize();
 
 /**
- * 把模型縮放到固定大小並移到原點，這樣轉動時才會繞著船的中心轉
+ * 把模型縮放到固定大小，並把轉動中心移到原點，這樣轉動時才會繞著指定位置轉
  * @param {Group} model 載入完成的模型
  */
 function centerAndFit(model) {
@@ -80,6 +92,8 @@ function centerAndFit(model) {
   const size = box.getSize(new Vector3());
   const center = box.getCenter(new Vector3());
   const scale = 3.4 / Math.max(size.x, size.y, size.z);
+  // 船身的長度方向是 z 軸，船頭朝向鏡頭（+z），船尾在 -z；轉動中心沿著長度從船尾往船頭算
+  center.z = box.min.z + size.z * pivotFromSternRatio;
   model.scale.setScalar(scale);
   model.position.copy(center.multiplyScalar(-scale));
 }
@@ -128,5 +142,14 @@ renderer.setAnimationLoop(now => {
   current.pitch += (targetPitch - current.pitch) * blend;
 
   pivot.rotation.set(current.pitch, current.yaw, 0, 'XYZ');
+
+  // 平移：把「畫面像素」換算成軸心位置（離鏡頭的距離）上的世界座標長度，再沿著畫面左右方向（x 軸）移動
+  const targetShiftX = still ? 0 : mouse.shiftX;
+  const shiftBlend = 1 - Math.exp(-shiftFollowSpeed * deltaSeconds);
+  current.shiftX += (targetShiftX - current.shiftX) * shiftBlend;
+  const pivotDistance = camera.position.length();
+  const visibleHeight = 2 * pivotDistance * Math.tan(MathUtils.degToRad(camera.fov / 2));
+  const worldPerPixel = visibleHeight / canvas.clientHeight;
+  pivot.position.x = current.shiftX * maxShiftPixels * worldPerPixel;
   renderer.render(scene, camera);
 });
