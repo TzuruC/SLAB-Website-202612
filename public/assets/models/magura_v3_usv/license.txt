@@ -1,0 +1,11 @@
+Model Information:
+* title:	Magura V3 USV
+* source:	https://sketchfab.com/3d-models/magura-v3-usv-6bc5ecf549274d21902e812af87dfd3e
+* author:	42manako (https://sketchfab.com/42manako)
+
+Model License:
+* license type:	CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
+* requirements:	Author must be credited. No commercial use.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Magura V3 USV" (https://sketchfab.com/3d-models/magura-v3-usv-6bc5ecf549274d21902e812af87dfd3e) by 42manako (https://sketchfab.com/42manako) licensed under CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
